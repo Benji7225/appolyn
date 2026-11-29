@@ -11,6 +11,12 @@
 
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
+29/11/2026 · pilote produit · passage 12 · SEO technique et outils gratuits
+- Recherche : aucune nouvelle (AppDrift ASO audit déjà noté dans `sections/seo-outils.md`) ; choix tiré du backlog.
+- Fait : outil gratuit `/tools/app-store-listing-audit` (lien App Store ou ID → audit de la fiche publique via iTunes Lookup : titre, sous-titre, captures, description, mises à jour, avis, langues ; score, priorités, appel à l'inscription), route `app/api/tools/listing-audit`, `lib/listing-audit.ts`, FAQ + JSON-LD, sitemap, index /tools. Aucune migration, aucune clé.
+- Vérifié : typecheck, lint (aucun nouvel avertissement), build OK (variables factices) ; logique d'audit et extraction d'ID testées à la main. NON testé contre l'API iTunes réelle ni dans un navigateur.
+- Reste : pages « Appolyn vs X », llms.txt, pages programmatiques par catégorie, Duo iPhone (avril 2027). Prochain passage : `launch`.
+
 28/11/2026 · pilote produit · passage 11 · `competitors`
 - Recherche : AppTweak, App Radar, MobileAction, AppFollow, Appfigures, Sensor Tower (fiches ; sites éditeurs non relus). Détail dans `sections/competitors.md`.
 - Fait : journal « Ce qui a changé chez tes concurrents » (titre, prix, version, captures, icône, note ; 7/30/90 j ; copier), dernier changement et avis/jour sous chaque carte, remplace le « N chgt » muet. `lib/competitor-changes.ts`. Aucune migration.

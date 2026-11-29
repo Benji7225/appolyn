@@ -22,5 +22,11 @@ Les compteurs de caractères existent déjà ailleurs : on se distingue par le n
 - Fait : `/tools/app-store-screenshot-sizes`, `lib/screenshot-sizes.ts`, `components/tools/screenshot-size-checker.tsx`, JSON-LD + FAQ, sitemap, index /tools.
 - Limite : la page Apple mentionne un set « iPhone Duo » obligatoire dès avril 2027 (SDK iOS 27.1) : lecture par résumé automatique, non confirmée, volontairement NON incluse. À revérifier à la main. Mac/TV/Vision/Watch non validés.
 
+## Passage 29/11/2026 : audit de fiche par URL App Store
+- Concurrent de référence : AppDrift « ASO audit » gratuit (appdrift.co/tools, WebSearch 21/11, déclaratif) ; pas relu ce passage (aucune nouvelle recherche web, décision tirée du backlog).
+- Fait : `/tools/app-store-listing-audit` : l'utilisateur colle un lien App Store ou un ID, la route `app/api/tools/listing-audit` lit l'API iTunes Lookup (publique, sans clé, rien stocké, limite 20 requêtes/min/IP en mémoire d'instance), `lib/listing-audit.ts` (pur) audite titre, sous-titre, captures, description, mises à jour, notes de version, avis, langues. Fonctionne aussi sur un concurrent. FAQ + JSON-LD, sitemap, index /tools.
+- Honnêteté : le champ mots-clés caché et les classements ne sont pas visibles de l'extérieur, c'est écrit sur la page ; le sous-titre n'est pas toujours renvoyé par iTunes Lookup : signalé « non exposé », jamais compté en erreur. Les seuils (20 car., 5 captures, 500 car., 180/365 jours, 4/4,5★, 50 avis) sont des heuristiques d'Appolyn, pas des règles Apple.
+- Non testé contre le vrai service iTunes (hors réseau autorisé de la session) ni dans un navigateur.
+
 ## Reste
 Aperçu de fiche, pages « Appolyn vs X », llms.txt, vérificateur par URL App Store (via iTunes API), pages programmatiques.
