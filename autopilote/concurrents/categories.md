@@ -1,4 +1,4 @@
-# Carte du marché (mise à jour 27/11/2026, passage 10 : 278 acteurs, voir liste.csv)
+# Carte du marché (mise à jour 29/11/2026, passage 12 : 332 acteurs, voir liste.csv)
 
 Cible à terme : 300 à 500 acteurs. Sources : WebSearch, G2, Capterra, comparatifs (les sites éditeurs sont presque tous bloqués, voir JOURNAL.md). Les prix et revenus tiers divergent souvent : voir la ligne de chaque acteur.
 
@@ -163,3 +163,19 @@ Trous restants : tests A/B de fiche store et kit presse d'app (aucune nouveauté
 | UGC, feedback, bêta | Archive (e-commerce), FeedbackWall, BetaDrop | |
 
 Lignes approfondies au passage 11 : NanoSocial, HourlyUGC, Magically, iOS Dev Weekly, Bitdrift, Smartling, Indie Hackers, Minisocial, ShipFast, Plausible, Beta Family, Sleek, Parity Deals, RevBell, Raygun. Seul revenu ≥10 k$/mois sourcé parmi les ajouts : Base44. Push et engagement : aucun nouvel acteur crédible. Trous : Reddit, revenus prouvés, kit presse d'app.
+
+## Passage 12 (29/11/2026) : 27 acteurs ajoutés (total 332), 15 lignes approfondies, 3 fiches
+| Catégorie | Nouveaux acteurs | Lecture |
+|---|---|---|
+| Générateurs d'apps IA / no-code | Same (web seulement), Codia AI (design vers code, prix divergents 19 à 29 $), Kodular (Android, gratuit selon le site), Instamobile (kits React Native), ButterKit (kit SwiftUI, Pro 99 $ unique selon un tiers), Orchids (fermeture signalée le 18/07/2026 par un annuaire, à vérifier) | beaucoup de petits acteurs, peu d'avis indépendants ; les reproches viennent souvent de concurrents |
+| Push et engagement | Swrve (20 000 $/an), Notificare, WebEngage (prix très divergents), Pushy, Adbrix (IGAWorks) | marché entreprise, prix opaques : un palier indé lisible reste libre |
+| Crash et qualité | GlitchTip (compatible Sentry, open source), LogRocket, Pendo (outils web/produit, pertinence mobile limitée) | GlitchTip = alternative auto-hébergée à Sentry |
+| Landing pages / lancement | AppLinkr, Storepage (vus seulement sur Product Hunt) | toujours aucun outil qui lit la vraie fiche App Store |
+| Beta-testing | Betatesters.io (fiche Product Hunt seule) | peu documenté |
+| Outils d'indés (revenus ≥10 k$/mois sourcés) | Buttondown (~15 k$ de MRR en déc. 2022), Senja (50 k$ de MRR en oct. 2024, Indie Hackers), Bannerbear (~50 k$ de MRR en 2021 ; Latka 991 k$ de revenu 2024, estimation) | seuls ajouts avec un revenu prouvé ; chiffres anciens ou déclaratifs |
+| Feedback, support, posts | Nolt, Chatwoot, Planable, FeedHive | adjacents, prix divergents |
+| CI/CD, veille, web-to-app | Shorebird (code push Flutter), AppBrain (Google Play, Intelligence 75 $/mois), Xsolla Web Shop (jeux) | Shorebird confirme la demande de mises à jour sans passage en revue |
+
+Lignes approfondies au passage 12 (15, aucune « à approfondir ») : Rollbar, POEditor, Batch, WonderPush, Nami ML, Shake, Alchemer Mobile, Asolytics, JoinBrands, Buy Me a Coffee, Gumroad (21 M$ en 2023 selon Sacra, 12,18 M$ en 2024 sur sa fiche, Latka 23,8 M$ : divergent), Mixpost, Helpshift, CleverTap, Statusphere. Fiches écrites : emergent, sentry, postiz.
+Trous restants : UGC pour apps (aucun ajout), kit presse d'app, Reddit, revenus ≥10 k$/mois prouvés (rares côté indés), tous les ajouts viennent d'extraits WebSearch.
+

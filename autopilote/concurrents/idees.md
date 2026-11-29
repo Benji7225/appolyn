@@ -213,3 +213,24 @@
 - FlwKit (flwkit.com non confirmé) : onboarding flows iOS ; Redirectly : deep links à 49 $/mois annoncé par le fondateur. Copier : écran de clé pas à pas.
 ## stratégie
 - Base44 (Wix) : app mobile = wrapper web ; un build natif relié au lancement reste le trou pour le « Shopify des apps ».
+
+## Ajouts du passage 12 (29/11/2026)
+## onboarding / site (générateurs d'apps)
+- Éviter : crédits opaques d'Emergent (Standard 20 $ pour 100 crédits selon la plupart des sources, Trustpilot 2,7 à 3,0/5) ; Appolyn gagne avec un prix fixe lisible. Voir fiches/emergent.md.
+- Faire mieux : Emergent affirme gérer le build et la soumission via Expo, des concurrents disent l'inverse : le « build → fiche → lancement » reste un trou.
+- Copier : ButterKit / Instamobile (kits de démarrage achat unique) : l'indé accepte un prix unique ; Shorebird (https://shorebird.dev) : mises à jour sans passage en revue, à surveiller côté publication.
+## health
+- Brancher plutôt que concurrencer : Sentry (fiches/sentry.md) et GlitchTip (open source, compatible Sentry) ; Rollbar (gratuit 5 000 occurrences).
+- Éviter : Shake (160 $/mois d'entrée, trop cher pour un indé).
+## content-ideas / launch
+- Copier : Postiz (fiches/postiz.md, open source, 145 k$ de MRR déclaré en juillet 2026, non audité) : API et agents/MCP pour programmer ; Mixpost (Lite gratuit, Pro 299 $ unique) : licence à vie qui plaît aux indés.
+- Copier : Senja et Buttondown (revenus indés prouvés) : pages de preuve sociale et prix simples ; Buy Me a Coffee : tarif unique lisible.
+## notifications
+- Éviter : Swrve, WebEngage, Batch, Helpshift : prix opaques ou par utilisateur ; viser un palier indé affiché.
+## localization / reviews / paywalls
+- Surveiller : POEditor (plancher de prix de la localisation, prix à recouper) ; Nami ML (prix divergents de 49 à 249 $/mois : lisibilité = avantage).
+## analytics / finance
+- Copier : Gumroad (frais clairs) tout en évitant ses avis Trustpilot ~1,4/5 sur la confiance et les paiements.
+## Stratégie
+- Les 27 nouveaux acteurs : 3 seulement ont un revenu ≥10 k$/mois sourcé (Buttondown, Senja, Bannerbear, chiffres anciens). Le « Shopify des apps » reste un terrain sans acteur indé prouvé.
+
