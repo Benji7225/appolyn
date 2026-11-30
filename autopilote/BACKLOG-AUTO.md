@@ -39,3 +39,4 @@
 - competitors · (fait 28/11) journal des changements + avis/jour · migration pour stocker sous-titre, description, notes de version dans `competitor_snapshots` · AppTweak ASO Intelligence · haute
 - competitors · relevé serveur quotidien (cron) + alerte via notifications sur changement de prix/titre · AppFollow, Appfigures · haute
 - competitors · comparaison côte à côte avec sa propre app · moyenne
+- launch · (fait 30/11) étapes de conformité, « Comment faire », prochaine étape · date de lancement + compte à rebours (migration), auto-détection site/kit presse, rappels via notifications, modèles de posts Product Hunt/Show HN · haute

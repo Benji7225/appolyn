@@ -14,6 +14,12 @@
 
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
+30/11/2026 · pilote produit · passage 13 · `launch`
+- Recherche : checklists de lancement (getlaunchlist, screenhance, openhunts, NewAppLander), guides Product Hunt, pages Apple de pré-soumission, RevenueCat/Expo sur les rejets ; fiches idees.md. Détail et réserves dans `sections/launch.md`.
+- Fait : 6 étapes de conformité/lancement ajoutées, « Comment faire » avec liens, carte « Ta prochaine étape », masquage des étapes faites. `lib/launch-checklist.ts`, page Lancement. Aucune migration.
+- Vérifié : typecheck, lint (aucun nouvel avertissement), build OK (variables factices). Non testé dans un navigateur.
+- Reste : auto-détection (site, kit presse), date de lancement + compte à rebours (migration), rappels notifications, modèles de posts. Prochain passage : `content-ideas`.
+
 29/11/2026 · pilote produit · passage 12 · SEO technique et outils gratuits
 - Recherche : aucune nouvelle (AppDrift ASO audit déjà noté dans `sections/seo-outils.md`) ; choix tiré du backlog.
 - Fait : outil gratuit `/tools/app-store-listing-audit` (lien App Store ou ID → audit de la fiche publique via iTunes Lookup : titre, sous-titre, captures, description, mises à jour, avis, langues ; score, priorités, appel à l'inscription), route `app/api/tools/listing-audit`, `lib/listing-audit.ts`, FAQ + JSON-LD, sitemap, index /tools. Aucune migration, aucune clé.

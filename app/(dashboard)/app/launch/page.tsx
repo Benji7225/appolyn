@@ -7,7 +7,7 @@ import { useDashboard } from '@/lib/app-context';
 import { PageHeader, EmptyState } from '@/components/dashboard/shell';
 import { getCache, setCache } from '@/lib/cache';
 import { LAUNCH_PHASES, LAUNCH_KEYS } from '@/lib/launch-checklist';
-import { Rocket, CheckCircle2, Circle, ArrowRight, Smartphone, Sparkles } from 'lucide-react';
+import { Rocket, CheckCircle2, Circle, ArrowRight, Smartphone, Sparkles, ChevronDown, ExternalLink, Target } from 'lucide-react';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -20,6 +20,8 @@ export default function LaunchPage() {
   const [done, setDone] = useState<Set<string>>(new Set());
   const [auto, setAuto] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [hideDone, setHideDone] = useState(false);
 
   // Auto-détection : on coche tout seul ce qui est DÉJÀ fait, à partir de tes vraies
   // données (fiche, captures, mots-clés, SDK, concurrents, abonnés, app publiée).
@@ -112,6 +114,7 @@ export default function LaunchPage() {
   const total = LAUNCH_KEYS.length;
   const doneCount = LAUNCH_KEYS.filter(effDone).length;
   const pct = total ? Math.round((doneCount / total) * 100) : 0;
+  const nextItem = LAUNCH_PHASES.flatMap((p) => p.items).find((i) => !effDone(i.key));
 
   return (
     <div className="p-4 md:p-8 scrollbar-macos">
@@ -133,8 +136,26 @@ export default function LaunchPage() {
           <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.max(pct, 2)}%` }} />
         </div>
         <p className="text-xs text-muted-foreground mt-3">Appolyn coche tout seul ce qui est déjà fait (✨ détecté). Le reste, c&apos;est à toi.</p>
+        {pct < 100 && doneCount === 0 && <p className="text-xs text-muted-foreground mt-2">Rien de coché pour l&apos;instant : commence par « Ta prochaine étape » ci-dessous.</p>}
         {pct === 100 && <p className="text-xs text-emerald-600 mt-2">🚀 Tout est coché. Beau lancement, maintenant place à la croissance.</p>}
       </div>
+
+      {nextItem && (
+        <div className="bg-primary/5 border border-primary/20 rounded-xl p-4 mb-6 flex items-start gap-3">
+          <Target className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-primary font-medium">Ta prochaine étape</p>
+            <p className="text-sm font-medium mt-0.5">{nextItem.title}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{nextItem.desc}</p>
+          </div>
+          <button type="button" onClick={() => setOpen(nextItem.key)} className="shrink-0 text-xs text-primary hover:underline whitespace-nowrap">Voir comment faire</button>
+        </div>
+      )}
+
+      <label className="flex items-center gap-2 text-xs text-muted-foreground mb-4 cursor-pointer w-fit">
+        <input type="checkbox" checked={hideDone} onChange={(e) => setHideDone(e.target.checked)} />
+        Masquer les étapes terminées
+      </label>
 
       <div className="space-y-6">
         {LAUNCH_PHASES.map((phase) => {
@@ -147,9 +168,10 @@ export default function LaunchPage() {
               </div>
               <p className="text-xs text-muted-foreground mb-4">{phase.subtitle}</p>
               <ol className="space-y-1">
-                {phase.items.map((item) => {
+                {phase.items.filter((item) => !(hideDone && effDone(item.key))).map((item) => {
                   const isAuto = auto.has(item.key);
                   const isDone = done.has(item.key) || isAuto;
+                  const isOpen = open === item.key;
                   return (
                     <li key={item.key} className="flex items-start gap-3 rounded-lg px-2 py-2 hover:bg-accent/40 transition-colors">
                       <button
@@ -170,6 +192,27 @@ export default function LaunchPage() {
                           {isAuto && <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-primary bg-primary/10 rounded-full px-1.5 py-0.5 no-underline"><Sparkles className="h-2.5 w-2.5" /> détecté</span>}
                         </p>
                         <p className="text-xs text-muted-foreground mt-0.5">{item.desc}</p>
+                        {item.how && (
+                          <button type="button" onClick={() => setOpen(isOpen ? null : item.key)} aria-expanded={isOpen} className="mt-1.5 inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                            Comment faire <ChevronDown className={`h-3 w-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                          </button>
+                        )}
+                        {item.how && isOpen && (
+                          <div className="mt-2 rounded-lg bg-accent/40 p-3">
+                            <ul className="list-disc pl-4 space-y-1 text-xs text-muted-foreground">
+                              {item.how.map((h) => <li key={h}>{h}</li>)}
+                            </ul>
+                            {item.links && item.links.length > 0 && (
+                              <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
+                                {item.links.map((l) => (
+                                  <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                                    {l.label} <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                       {item.href && (
                         <Link href={item.href} className="shrink-0 mt-0.5 inline-flex items-center gap-1 text-xs text-primary hover:underline whitespace-nowrap">

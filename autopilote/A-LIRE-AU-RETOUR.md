@@ -13,6 +13,7 @@
 - SEO : outils gratuits publics `/tools/app-store-metadata-checker` et `/tools/app-store-screenshot-sizes` (tailles officielles Apple + vérificateur de fichiers) + `/tools/app-store-listing-audit` (audit par lien App Store via iTunes Lookup, route `/api/tools/listing-audit`) + index `/tools` (aucune clé requise, dans le sitemap).
 - `competitors` : journal « Ce qui a changé chez tes concurrents » (titre, prix, version, captures, icône, note) et avis/jour sous chaque carte, calculés depuis les relevés existants. Aucune migration, aucune clé.
 - `reviews` : carte « En bref », filtres Sans réponse/Répondus, recherche, tri, CSV, brouillons IA en lot (avis 1-3★, jamais publiés sans clic), 200 avis chargés. **Redéployer l'edge function `asc-proxy`** (plafond relevé de 50 à 200) ; clé Anthropic déjà listée.
+- `launch` : 6 étapes de conformité/lancement (assistance, confidentialité, review, suppression de compte, page de l'app, annuaires), « Comment faire » avec liens, « Ta prochaine étape ». Aucune clé, aucune migration.
 
 ## Clés à fournir
 Voir `CONNECTEURS-A-FOURNIR.md`.
