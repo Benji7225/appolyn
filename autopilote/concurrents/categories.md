@@ -179,3 +179,21 @@ Lignes approfondies au passage 11 : NanoSocial, HourlyUGC, Magically, iOS Dev We
 Lignes approfondies au passage 12 (15, aucune « à approfondir ») : Rollbar, POEditor, Batch, WonderPush, Nami ML, Shake, Alchemer Mobile, Asolytics, JoinBrands, Buy Me a Coffee, Gumroad (21 M$ en 2023 selon Sacra, 12,18 M$ en 2024 sur sa fiche, Latka 23,8 M$ : divergent), Mixpost, Helpshift, CleverTap, Statusphere. Fiches écrites : emergent, sentry, postiz.
 Trous restants : UGC pour apps (aucun ajout), kit presse d'app, Reddit, revenus ≥10 k$/mois prouvés (rares côté indés), tous les ajouts viennent d'extraits WebSearch.
 
+
+## Ajouts du passage 13 (30/11/2026) : 27 acteurs, total 359
+| Catégorie | Nouveaux acteurs | Lecture |
+|---|---|---|
+| Support et feedback in-app | Gleap (ARR à 7 chiffres déclaré, IndieHackers), Usersnap (~6,5 M$/an, Latka) | adjacent, aucun lien avec les stores ; trou : avis App Store + feedback in-app dans le même fil |
+| Deep links et QR | Short.io, Bitly (100 M$ d'ARR, communiqué), Rebrandly (estimations contradictoires), Uniqode | généralistes ; peu de données sur le mobile ; trou : liens d'attribution simples par fiche d'app |
+| Kits presse | Prezly (~4 M$/an, Latka, ancien) | PR généraliste : le kit presse pensé pour apps reste libre |
+| Finance d'abonnements | Chargebee (revenu non vérifié) | facturation SaaS, pas mobile ; ChartMogul (fiche) traite App Store/Google Play comme sources parmi d'autres |
+| Beta-testing, Apple Ads, icônes, revenus d'indés | Updraft, AdPilot, AppIconGenerator, Hoopvia | niches jeunes, domaines propres non confirmés |
+| Paiements MoR (web-to-app) | Creem (5 k$ MRR déclaré AppSumo, seed 5 M€), Dodo Payments | alternatives à Paddle/Lemon Squeezy pour indés |
+| Canaux d'indés | Mobile Dev Memo, Indie App Santa | canaux de découverte et d'achats médias, pas des concurrents |
+| CI/CD | Semaphore, Cirrus CI, Expo EAS (fiche) | EAS : Series B 45 M$ (avril 2026, selon la fiche), EAS Observe GA août 2026 : Expo glisse vers le suivi post-publication |
+| Notifications | SuprSend, Engagespot, MagicBell | infrastructure multicanal, prix à l'usage |
+| Réseaux sociaux | Loomly, SocialPilot, Vista Social, Metricool (fiche) | marché saturé ; Metricool a MCP gratuit et rapports PDF |
+| Localisation | Locize, LingoHub | TMS généralistes |
+| UGC | UGCfy AI | un de plus, sourcing faible |
+
+Constat : aucun des 27 nouveaux n'a de revenu ≥10 k$/mois solidement sourcé hors Bitly, Usersnap, Prezly, Short.io, Rebrandly, Gleap (chiffres Latka/IndieHackers, parfois anciens). Les trous de catégories restent : kit presse d'app, générateurs d'apps IA récents, analytics/attribution pour indés, mockups, Reddit.

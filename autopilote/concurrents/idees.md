@@ -234,3 +234,23 @@
 ## Stratégie
 - Les 27 nouveaux acteurs : 3 seulement ont un revenu ≥10 k$/mois sourcé (Buttondown, Senja, Bannerbear, chiffres anciens). Le « Shopify des apps » reste un terrain sans acteur indé prouvé.
 
+
+## Ajouts du passage 13 (30/11/2026)
+## analytics / finance
+- Copier : ChartMogul (fiches/chartmogul.md) : plan gratuit avec seuil de MRR, changelog daté, MCP/IA en lecture seule. Faire mieux : il traite App Store et Google Play comme des sources parmi d'autres (12 mois d'historique, pas de pause) ; Appolyn croise revenu, notes, ASO et crashs. Éviter : tarification liée à l'ARR peu lisible, support perçu comme distant (Capterra).
+## content-ideas / launch
+- Copier : Metricool (fiches/metricool.md) : plan gratuit permanent, MCP ouvert même gratuit, llms.txt, outils gratuits légers, rapports PDF partageables. Éviter : add-ons qui gonflent la facture, prix régionaux incohérents, gratuit trop bridé (20 posts/mois), facturation et annulation floues (Trustpilot/G2).
+- Surveiller : Loomly, SocialPilot, Vista Social : marché saturé, ne pas concurrencer sur le volume de réseaux.
+## settings / health / onboarding
+- Copier : Expo EAS (fiches/expo-eas.md) : alertes à 80 % et 100 % du quota, page de statut publique, changelog par fonction, doc en .md et llms.txt. Éviter : files d'attente sur le gratuit, facturation à plusieurs compteurs, renommage de marque (EAS vers Expo). Piste : proposer la fiche prête avant EAS Submit.
+- Gleap/Usersnap : feedback in-app ; piste : fusionner avis stores et retours in-app dans reviews.
+## clients (deep links)
+- Short.io, Bitly, Rebrandly, Uniqode : liens courts/QR généralistes ; Appolyn : lien d'attribution par fiche d'app, simple, sans abonnement séparé. Éviter : prix par liens suivis.
+## press-kit / site
+- Prezly : kit presse généraliste cher ; le kit presse d'app généré depuis les vraies données reste sans concurrent direct.
+## paywalls / web-to-app
+- Creem, Dodo Payments : merchant of record pour indés (alternatives à Paddle/Lemon Squeezy) ; à surveiller pour le web-to-app, pas à copier.
+## notifications / localization
+- SuprSend, Engagespot, MagicBell : prix à l'usage ; viser un palier indé fixe. Locize, LingoHub : TMS généralistes, aucun ne publie vers App Store Connect.
+## stratégie
+- Mobile Dev Memo, Indie App Santa : canaux de découverte et d'acquisition des devs d'apps : y apparaître plus tard (SEO/outreach, sans écrire à personne ici).
