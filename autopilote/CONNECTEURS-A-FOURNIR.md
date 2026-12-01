@@ -12,3 +12,6 @@ Aucune clé. Pour le revenu par paywall, l'app du dev doit appeler `Appolyn.payw
 - (27/11 · reviews : aucune nouvelle clé ; réutilise ANTHROPIC_API_KEY et les clés App Store Connect déjà listées.)
 - (28/11 · competitors : aucune clé ; données publiques iTunes.)
 - (30/11 · launch : aucune clé.)
+
+## Passage 14 (01/12/2026)
+Aucune nouvelle clé (content-ideas réutilise ANTHROPIC_API_KEY déjà listée).
