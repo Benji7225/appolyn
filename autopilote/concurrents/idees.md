@@ -254,3 +254,27 @@
 - SuprSend, Engagespot, MagicBell : prix à l'usage ; viser un palier indé fixe. Locize, LingoHub : TMS généralistes, aucun ne publie vers App Store Connect.
 ## stratégie
 - Mobile Dev Memo, Indie App Santa : canaux de découverte et d'acquisition des devs d'apps : y apparaître plus tard (SEO/outreach, sans écrire à personne ici).
+
+
+## Ajouts du passage 14 (01/12/2026)
+## keywords / apps
+- Copier : ASO Studio (asostudio.app) : pages programmatiques /vs/<concurrent> (appkittie, app-radar, appfollow, mobileaction…) et page « best ASO tools » ; ASOTools : pages « alternatives à Asodesk ». Faire des pages d'alternatives honnêtes, datées. Éviter : comparatifs hébergés par le vendeur présentés comme neutres.
+- Copier : ASO Meter : audit IA de la fiche incluant l'analyse des screenshots par vision IA, en crédits sans abonnement (asometer.com/faq) : prolonger l'outil gratuit `/tools/app-store-listing-audit`.
+## screenshots
+- Éviter : AppMockup Generator (593 $ sur 30 jours, listé à vendre 50 000 $) et Screenshot Bro (185 $ sur 30 jours) : TrustMRR montre que l'image seule ne fait pas un business ; la valeur d'Appolyn est de publier vers App Store Connect.
+- Copier : Screenshot Bro : version gratuite sans filigrane et pages /vs/ comparatives (screenshotbro.app/vs/mockuuups-studio).
+## paywalls
+- Surveiller : Nuxie (paywalls sans review, crédits reportables 12 mois, nuxie.ai/blog/superwall-alternative) et BillDog (0,50 % annoncé contre 1 %, billdog.io/alternatives/superwall) : pression sur les frais de revenu ; Appolyn lit les données, ne facture pas au MTR. Éviter : pricing différent entre deux domaines (Nuxie nuxie.ai/nuxie.io).
+## site / press-kit / launch
+- Landing pages généralistes (Leadpages, Unbounce, Instapage) : G2 reproche prix et édition peu intuitive ; Appolyn : page d'app générée depuis la vraie fiche, incluse dans le forfait.
+- Muck Rack, Prowly : presse généraliste (Prowly : base médias parfois périmée, G2) ; kit presse d'app généré depuis les vraies données reste sans concurrent direct.
+- Copier : Testimonial.to (fondateur solo, programme d'affiliation 30 % récurrent, IndieHackers) : mur d'avis intégrable sur le site d'app, affiliation récurrente.
+## content-ideas
+- Copier : Foreplay (swipe file de pubs, suivi de concurrents) : bibliothèque d'exemples de contenu ; Poppy AI : croissance portée par des vidéos de créateurs et affiliés (Starter Story, chiffre déclaré non audité). Éviter : engagement annuel obligatoire (reproche relevé).
+## analytics
+- Copier : AppGlance (gratuit jusqu'à 100 k événements, vendeur) et TelemetryDeck : seuil gratuit explicite. Éviter les comparatifs de poids de SDK non vérifiables.
+## health
+- BrowserStack, Sauce Labs, Kobiton : jugés chers pour indés (G2, Capterra) ; Appetize : émulateur navigateur à liens partageables, peu rentable face aux simulateurs gratuits. Ne pas concurrencer : proposer un lien « tester sur appareil » plus tard.
+## stratégie
+- MobiLoud (dès 399 $/mois), Despia, Tempo Labs : « web → app » et IA branchent RevenueCat, OneSignal, Expo : le « Shopify des apps » doit s'intégrer à ces briques plutôt que les refaire.
+- 23 nouveaux acteurs : seuls Poppy AI (déclaratif), Muck Rack, BrowserStack, Sauce Labs, MobiLoud dépassent 10 k$/mois ; les petits outils d'indés vérifiés par TrustMRR sont à zéro ou quasi.

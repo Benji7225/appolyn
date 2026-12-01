@@ -1,4 +1,4 @@
-# Carte du marché (mise à jour 29/11/2026, passage 12 : 332 acteurs, voir liste.csv)
+# Carte du marché (mise à jour 01/12/2026, passage 14 : 382 acteurs, voir liste.csv)
 
 Cible à terme : 300 à 500 acteurs. Sources : WebSearch, G2, Capterra, comparatifs (les sites éditeurs sont presque tous bloqués, voir JOURNAL.md). Les prix et revenus tiers divergent souvent : voir la ligne de chaque acteur.
 
@@ -197,3 +197,21 @@ Trous restants : UGC pour apps (aucun ajout), kit presse d'app, Reddit, revenus 
 | UGC | UGCfy AI | un de plus, sourcing faible |
 
 Constat : aucun des 27 nouveaux n'a de revenu ≥10 k$/mois solidement sourcé hors Bitly, Usersnap, Prezly, Short.io, Rebrandly, Gleap (chiffres Latka/IndieHackers, parfois anciens). Les trous de catégories restent : kit presse d'app, générateurs d'apps IA récents, analytics/attribution pour indés, mockups, Reddit.
+
+
+## Ajouts du passage 14 (01/12/2026) : 23 acteurs, total 382
+| Catégorie | Nouveaux acteurs | Lecture |
+|---|---|---|
+| Landing pages | Leadpages, Unbounce, Instapage | généralistes web, chers (G2 : prix élevé) ; revenus tiers très divergents (Unbounce 23 à 50,9 M$/an selon sources) ; aucun ne lit les données d'une fiche d'app : trou confirmé |
+| Presse / relations presse | Muck Rack (~108 M$ d'ARR, Sacra, avril 2026), Prowly (G2 4,2 sur 113 avis) | le PR généraliste est un gros marché mais cher et sans lien avec les apps : le kit presse d'app reste libre |
+| UGC et créateurs | Foreplay (bibliothèque de pubs, pas de génération), Poppy AI (~400 k$/mois déclaré, Starter Story, non audité) | Poppy AI : seul revenu ≥10 k$/mois côté UGC, divergent selon sources |
+| Preuve sociale / avis | Testimonial.to (fondateur solo, ~2,4 M$ en 2024 selon Latka, estimation) | modèle simple et rentable : à imiter pour les avis sur le site d'app |
+| Tests mobiles (device cloud) | BrowserStack (~230 M$ en 2025, Sacra), Sauce Labs (66 à 92 M$/an, estimations), Kobiton, Appetize | gros marché, jugé cher pour indés (G2, Capterra) ; Appolyn n'y entre pas, il peut juste lier |
+| Générateurs d'apps / web vers app | MobiLoud (~1,2 M$ en 2025, Latka seul ; dès 399 $/mois), Despia (intégrations RevenueCat et OneSignal), Tempo Labs (seed 5 M$, React Native via Expo) | « site → app » et IA convergent vers Expo/RevenueCat : brancher, pas concurrencer |
+| ASO récents | ASOTools (G2 4,8 sur 19 avis, page vendeur), ASO Meter (audit IA, modèle crédits), ASO Studio (app Mac, pages /vs/ programmatiques) | marché ASO bas de gamme très encombré, revenus nuls ou faibles vérifiés (TrustMRR) |
+| Paywalls et abonnements | Nuxie (concurrent Superwall, pages comparatives), BillDog (0,50 % annoncé contre 1 %, vendeur) | la guerre des frais de revenu s'ouvre sous RevenueCat ; sources vendeur uniquement |
+| Screenshots / mockups | AppMockup Generator (593 $ sur 30 jours, TrustMRR, listé à vendre), Screenshot Bro (185 $ sur 30 jours, TrustMRR) | beaucoup de petits outils à revenu faible : la valeur est dans la publication, pas dans l'image |
+| Analytics privacy-first | AppGlance (gratuit jusqu'à 100 k événements, vendeur) | de plus en plus d'alternatives à TelemetryDeck |
+
+Lignes approfondies au passage 14 (15, aucune « à approfondir ») : Bloxks, Instamobile, Orchids (possiblement arrêté le 18/07/2026, un annuaire seulement), FlwKit, BuildFire, RCMate, AppBrain, Same, Updraft, Localazy, Swrve (racheté par MessageGears en janv. 2023), SplitMetrics Acquire, Uneed, Localizely, AdPilot. Fiches écrites : bitrise, codemagic, replient.
+Constat : aucun des nouveaux indés n'a un revenu ≥10 k$/mois solide ; seuls des gros acteurs établis (BrowserStack, Sauce Labs, Muck Rack) et Poppy AI (déclaratif) dépassent. Trous restants : Reddit, revenus d'indés prouvés, analytics/attribution pour indés, vérification directe des sites (tout vient de WebSearch).
