@@ -18,6 +18,12 @@
 
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
+02/12/2026 · pilote produit · passage 15 · `site`
+- Recherche : fiches et lignes du dépôt (Carrd, Framer, AppLaunchFlow, NewAppLander, Landico, Landingsite.ai, Unicorn Platform), pas de nouvelle recherche web. Détail dans `sections/site.md`.
+- Fait : carte « Prêt pour l'App Store » sur la page Site : adresses à coller dans App Store Connect (marketing, assistance, confidentialité) avec Copier/Ouvrir, 7 vérifications (4 bloquantes, 3 conseils) et lien « Corriger ». `lib/site-readiness.ts`, `components/site/readiness-card.tsx`, `app/(dashboard)/app/site/page.tsx` (la ligne du site charge désormais pages, overrides, content ; rechargée après « Rafraîchir »). Aucune migration.
+- Vérifié : typecheck, lint (avertissements existants seulement), build OK (variables factices). Non testé dans un navigateur ni contre Supabase réel.
+- Reste : page Support dédiée, générateur de politique de confidentialité guidé, Smart App Banner, mur d'avis, vérification serveur des URL. Prochain passage : SEO technique et outils gratuits (1 sur 4), puis `press-kit`.
+
 01/12/2026 · pilote produit · passage 14 · `content-ideas`
 - Recherche : fiches Buffer, Metricool, Postiz, idées Foreplay/Poppy AI du dépôt (pas de nouvelle recherche web, domaines souvent bloqués). Détail dans `sections/content-ideas.md`.
 - Fait : étoile « Garder », filtre des gardées, conservation à la régénération, bouton « Créer un brouillon de post » (content_posts + 3 cibles TikTok/Instagram/YouTube, rien de publié). `app/(dashboard)/app/content-ideas/page.tsx`. Aucune migration.

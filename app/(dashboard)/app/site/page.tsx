@@ -5,6 +5,8 @@ import { supabase } from '@/lib/supabase';
 import { useDashboard } from '@/lib/app-context';
 import { EmptyState } from '@/components/dashboard/shell';
 import { getCache, setCache } from '@/lib/cache';
+import { ReadinessCard } from '@/components/site/readiness-card';
+import type { ReadinessRow } from '@/lib/site-readiness';
 import { Globe, Copy, Check, ExternalLink, Smartphone, RefreshCw, Power, Settings2, FileText } from 'lucide-react';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -24,7 +26,7 @@ type Detail = {
   description: string; screenshots: string[]; ipadScreenshots: string[];
   artworkUrl: string; iconUrl: string; url: string;
 };
-type SiteRow = { slug: string; active: boolean };
+type SiteRow = ReadinessRow & { slug: string; active: boolean };
 
 // Repli : construit la capture depuis App Store Connect quand l'app n'est pas encore
 // publique sur l'App Store. Préfère la localisation FR.
@@ -61,6 +63,7 @@ export default function SitePage() {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
   const [row, setRow] = useState<SiteRow | null>(null);
+  const [accountEmail, setAccountEmail] = useState('');
   const [publishing, setPublishing] = useState(false);
   const [toggling, setToggling] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -126,16 +129,18 @@ export default function SitePage() {
     if (selectedApp?.id && row) {
       await db.from('published_sites').update({ content: fresh, updated_at: new Date().toISOString() }).eq('app_id', selectedApp.id);
       await revalidate(row.slug);
+      await loadRow();
     }
     setRefreshing(false);
   };
 
   const loadRow = useCallback(async () => {
     if (!selectedApp?.id) { setRow(null); return; }
-    const { data: r } = await db.from('published_sites').select('slug, active').eq('app_id', selectedApp.id).maybeSingle();
+    const { data: r } = await db.from('published_sites').select('slug, active, pages, overrides, content').eq('app_id', selectedApp.id).maybeSingle();
     setRow(r ? (r as SiteRow) : null);
   }, [selectedApp?.id]);
   useEffect(() => { loadRow(); }, [loadRow]);
+  useEffect(() => { supabase.auth.getUser().then(({ data: { user } }) => setAccountEmail(user?.email ?? '')); }, []);
 
   const publish = async () => {
     if (!selectedApp?.id || !ascAppId) return;
@@ -248,6 +253,9 @@ export default function SitePage() {
               </div>
             )}
           </div>
+
+          {/* Adresses à coller dans App Store Connect + risques de rejet (support, confidentialité). */}
+          {row && <ReadinessCard row={row} accountEmail={accountEmail} />}
 
           {/* Accès rapide aux 2 vraies surfaces d'édition (pas un résumé en double). */}
           {row && (

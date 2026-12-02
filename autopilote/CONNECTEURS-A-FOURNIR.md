@@ -15,3 +15,6 @@ Aucune clé. Pour le revenu par paywall, l'app du dev doit appeler `Appolyn.payw
 
 ## Passage 14 (01/12/2026)
 Aucune nouvelle clé (content-ideas réutilise ANTHROPIC_API_KEY déjà listée).
+
+## Passage 15 (02/12/2026)
+Aucune nouvelle clé (site : carte « Prêt pour l'App Store » calculée depuis les données existantes).
