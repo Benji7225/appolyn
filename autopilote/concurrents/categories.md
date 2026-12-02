@@ -1,4 +1,4 @@
-# Carte du marché (mise à jour 01/12/2026, passage 14 : 382 acteurs, voir liste.csv)
+# Carte du marché (mise à jour 02/12/2026, passage 15 : 403 acteurs, voir liste.csv)
 
 Cible à terme : 300 à 500 acteurs. Sources : WebSearch, G2, Capterra, comparatifs (les sites éditeurs sont presque tous bloqués, voir JOURNAL.md). Les prix et revenus tiers divergent souvent : voir la ligne de chaque acteur.
 
@@ -215,3 +215,15 @@ Constat : aucun des 27 nouveaux n'a de revenu ≥10 k$/mois solidement sourcé h
 
 Lignes approfondies au passage 14 (15, aucune « à approfondir ») : Bloxks, Instamobile, Orchids (possiblement arrêté le 18/07/2026, un annuaire seulement), FlwKit, BuildFire, RCMate, AppBrain, Same, Updraft, Localazy, Swrve (racheté par MessageGears en janv. 2023), SplitMetrics Acquire, Uneed, Localizely, AdPilot. Fiches écrites : bitrise, codemagic, replit.
 Constat : aucun des nouveaux indés n'a un revenu ≥10 k$/mois solide ; seuls des gros acteurs établis (BrowserStack, Sauce Labs, Muck Rack) et Poppy AI (déclaratif) dépassent. Trous restants : Reddit, revenus d'indés prouvés, analytics/attribution pour indés, vérification directe des sites (tout vient de WebSearch).
+
+## Ajouts du passage 15 (02/12/2026) : 21 acteurs, 15 lignes approfondies
+| Catégorie | Nouveaux acteurs | Lecture |
+|---|---|---|
+| Réponses IA aux avis App Store | Vink, AppReviews.ai, Review Agent (StoreCopilot) | trois petites apps iOS/Mac sans site confirmé, peu d'avis : la catégorie se remplit d'outils d'indés ; Appolyn y répond déjà dans le même outil que l'ASO |
+| Finance et métriques d'abonnements | RevPilot, MRR.io | alternatives à Baremetrics pour indés ; RevPilot annonce un gratuit sous 10 000 $ MRR (prix divergents) |
+| Générateurs d'apps IA | AppX (≈3 000 $ MRR, extrait TrustMRR non vérifié), iSwift.dev (≈810 $ MRR, non vérifié) | niches React Native/Expo et SwiftUI natif, petits revenus |
+| CI/CD et publication | RocketSim, App Store Connect CLI (asc), ShipNotes, Ship Happens | outillage Xcode et automatisation App Store Connect : zone de recouvrement directe avec le publication-en-un-clic d'Appolyn |
+| Mockups et screenshots | MakeShots, ListingShots, AppGrowthKit (≈163 $ MRR) | encore des générateurs d'images à très faible revenu |
+| Autres | PaywallPro (paywalls), UGCMade (UGC IA), TesterBuddy (beta-testing), OpenPanel (analytics open source), QR TIGER (QR dynamiques), Kickstart de Paul Hudson (planification de lancement), Wily (Apple Ads) | |
+
+Constat : aucun des 21 n'atteint 10 000 $/mois avec une source ; les 10 k+ restent chez les acteurs établis. Trous persistants : Apple Ads (un seul nouvel acteur, peu d'infos), deep links dédiés indés, annuaires de lancement, programmation de posts et pré-lancement (rien trouvé ce passage). Lignes approfondies : Instapage, UGCfy AI, Unbounce, SocialPilot, Locize, Rebrandly, Cirrus CI (arrêt annoncé le 1er juin 2026 selon sources secondaires, à confirmer), Leadpages, Engagespot, Muck Rack, MagicBell, LingoHub, Loomly, Uniqode, ASO Meter.

@@ -278,3 +278,23 @@
 ## stratégie
 - MobiLoud (dès 399 $/mois), Despia, Tempo Labs : « web → app » et IA branchent RevenueCat, OneSignal, Expo : le « Shopify des apps » doit s'intégrer à ces briques plutôt que les refaire.
 - 23 nouveaux acteurs : seuls Poppy AI (déclaratif), Muck Rack, BrowserStack, Sauce Labs, MobiLoud dépassent 10 k$/mois ; les petits outils d'indés vérifiés par TrustMRR sont à zéro ou quasi.
+
+## Ajouts du passage 15 (02/12/2026)
+### reviews
+- Vink, AppReviews.ai, Review Agent (StoreCopilot) : réponses IA aux avis en petites apps iOS (liens App Store/Product Hunt dans liste.csv). Copier : réponses prêtes à publier. Éviter : outils sans site ni avis vérifiables.
+### finance
+- RevPilot, MRR.io : métriques d'abonnements pour indés ; prix divergents (RevPilot gratuit sous 10 000 $ MRR sur sa landing, 29/79 $ dans un post Indie Hackers). Copier : seuil gratuit explicite ; éviter les prix contradictoires entre pages.
+### launch / publication
+- App Store Connect CLI (github.com/rudrankriyam/App-Store-Connect-CLI), Ship Happens (producthunt.com/products/ship-happens-automate-asc-localization), ShipNotes : automatisation d'App Store Connect (localisation, notes de version, screenshots) : valider que la publication en un clic d'Appolyn couvre notes de version et métadonnées.
+- Cirrus CI : arrêt annoncé selon sources secondaires (Bitrise, MacStadium) : des utilisateurs orphelins à capter côté CI.
+### site / press-kit
+- Instapage, Unbounce, Leadpages : G2 et Capterra reprochent prix et complexité ; Kickstart (Paul Hudson) planifie le lancement : Appolyn peut intégrer la planification dans la page Lancement.
+- Muck Rack : prix non public, cher ; le kit presse d'app d'Appolyn reste à prix lisible.
+### notifications
+- Engagespot, MagicBell : quotas gratuits divergents selon les sources ; Appolyn : afficher clairement les limites.
+### localization
+- Locize, LingoHub : peu de reproches indépendants ; LingoHub gratuit 60 000 mots (G2) contre 45 € (Capterra) : publier un palier gratuit net.
+### analytics
+- OpenPanel (openpanel.dev) : open source, 2,50 $/mois selon son site : référence de prix d'entrée pour les indés.
+### stratégie
+- 21 nouveaux acteurs, aucun ≥10 k$/mois prouvé : le marché indé est fait de micro-outils ; l'avantage d'Appolyn est la réunion de tout au même endroit.
