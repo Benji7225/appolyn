@@ -19,6 +19,8 @@
 
 # Journal du pilote automatique Appolyn
 
+03/12/2026 · SEO · App Store Connect Analytics Metrics Explained: Why Your Downloads, Installs and Conversion Rate Don't Match · app-store-connect-analytics-metrics-explained-why-your-numbers-dont-match · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, proxy 403)
+
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
 03/12/2026 · pilote produit · passage 16 · SEO technique et outils gratuits
