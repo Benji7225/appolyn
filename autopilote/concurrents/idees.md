@@ -298,3 +298,22 @@
 - OpenPanel (openpanel.dev) : open source, 2,50 $/mois selon son site : référence de prix d'entrée pour les indés.
 ### stratégie
 - 21 nouveaux acteurs, aucun ≥10 k$/mois prouvé : le marché indé est fait de micro-outils ; l'avantage d'Appolyn est la réunion de tout au même endroit.
+
+## Ajouts du passage 16 (03/12/2026)
+### content-ideas / launch
+- Later (fiche later.md, later.com) : calendrier visuel et « meilleure heure de publication » à copier ; éviter les plaintes de facturation, de renouvellement et d'annulation relevées sur Trustpilot (extraits) : prix et rappel de renouvellement clairs.
+- Post Bridge (trustmrr.com/startup/post-bridge) : programmation de vidéos courtes pour créateurs, ≈32 k$ sur 30 jours ; confirme que la programmation TikTok/Reels pour indés se paie. Zernio : API de posts, palier gratuit 10 posts/mois : référence de palier d'essai.
+- Tiny Startups, Startup Fame, Turbo0, SideProjectors : annuaires de lancement à backlinks ; Appolyn peut proposer une liste de soumission d'annuaires dans la page Lancement avec suivi des liens obtenus.
+### site / press-kit
+- Framer (fiche framer.md, framer.com) : Free / Basic 10 $ / Pro 30 $ par site, nombreux templates d'apps mobiles mais aucun modèle spécifique aux apps (extraits) : le site d'app d'Appolyn, lié aux vraies données de la fiche store, comble ce vide. Copier : galerie de templates comme moteur SEO.
+### clients
+- Adjust (fiche adjust.md, adjust.com) : palier gratuit limité (1 500 attributions/mois, 12 mois max, selon extrait), prix au-delà sur devis, reproches de prix et de complexité (Capterra) : l'attribution simple et au prix lisible reste libre. Copier : MCP (Adjust MCP, mai 2026).
+- ChottuLink, LinkHopp, OpeninApp : deep links gratuits jusqu'à 25 000 MAU (ChottuLink) : ne pas facturer les liens à part.
+- CatMRR (Product Hunt) : revenus d'apps vérifiés via l'API RevenueCat : Appolyn peut offrir une page de revenus publique vérifiée par ses propres connexions.
+### reviews
+- AppReviews.ai, Review Agent (StoreCopilot) : aucun avis indépendant trouvé ; attention à la collision de nom « Store Copilot » (autre produit sur G2).
+### analytics / finance
+- Iaptic (validation de reçus à l'usage, palier gratuit) et AppBoom (attribution Apple Ads, 9,99 $ en achat in-app) : micro-prix pour indés ; Recurly, Orb, Lago visent le SaaS web : ne pas les copier.
+### stratégie
+- 28 nouveaux acteurs ; seuls Post Bridge (32 k$/30 jours) et HeyGen (200 M$ ARR, déclaré) dépassent 10 k$/mois avec source. Le marché des apps no-code (Tapcart, GoodBarber, Shoutem) facture 100 à 1000 $/mois : place pour un « Shopify des apps indés » à ~20 €/mois.
+

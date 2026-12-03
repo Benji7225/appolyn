@@ -1,4 +1,4 @@
-# Carte du marché (mise à jour 02/12/2026, passage 15 : 403 acteurs, voir liste.csv)
+# Carte du marché (mise à jour 03/12/2026, passage 16 : 431 acteurs, voir liste.csv)
 
 Cible à terme : 300 à 500 acteurs. Sources : WebSearch, G2, Capterra, comparatifs (les sites éditeurs sont presque tous bloqués, voir JOURNAL.md). Les prix et revenus tiers divergent souvent : voir la ligne de chaque acteur.
 
@@ -227,3 +227,17 @@ Constat : aucun des nouveaux indés n'a un revenu ≥10 k$/mois solide ; seuls d
 | Autres | PaywallPro (paywalls), UGCMade (UGC IA), TesterBuddy (beta-testing), OpenPanel (analytics open source), QR TIGER (QR dynamiques), Kickstart de Paul Hudson (planification de lancement), Wily (Apple Ads) | |
 
 Constat : aucun des 21 n'atteint 10 000 $/mois avec une source ; les 10 k+ restent chez les acteurs établis. Trous persistants : Apple Ads (un seul nouvel acteur, peu d'infos), deep links dédiés indés, annuaires de lancement, programmation de posts et pré-lancement (rien trouvé ce passage). Lignes approfondies : Instapage, UGCfy AI, Unbounce, SocialPilot, Locize, Rebrandly, Cirrus CI (arrêt annoncé le 1er juin 2026 selon sources secondaires, à confirmer), Leadpages, Engagespot, Muck Rack, MagicBell, LingoHub, Loomly, Uniqode, ASO Meter.
+
+## Ajouts du passage 16 (03/12/2026) : 28 acteurs
+| Catégorie | Nouveaux acteurs | Lecture |
+|---|---|---|
+| Programmation de posts pour indés | Post Bridge (≈32 k$ sur 30 jours, TrustMRR juin 2026, seul acteur ≥10 k$/mois prouvé du lot), Zernio (ex Late, API) | les petits outils verticaux « posts vidéo courts » gagnent de l'argent face à Buffer et Later ; Later a pivoté vers l'influence (rachat de Mavely) |
+| Deep links et liens | ChottuLink (gratuit jusqu'à 25 000 MAU), LinkHopp, OpeninApp | après Firebase Dynamic Links, l'offre gratuite est la norme : Appolyn ne peut pas facturer ses liens seuls |
+| Annuaires de lancement | Tiny Startups, Startup Fame, SideProjectors, Turbo0 | surtout des annuaires à backlinks ; revenus contradictoires (Tiny Startups sur TrustMRR) |
+| Revenus et communautés d'indés | Starter Story (≈1,1 M$/an en 2023, déclaré), CatMRR (revenus via API RevenueCat), Indie App Accelerator | CatMRR : preuve de revenus d'apps par connexion directe, ce qu'Appolyn pourrait afficher |
+| Abonnements / analytics légers | Iaptic (validation de reçus), AppBoom (attribution Apple Ads sur iOS) | niches à micro-prix |
+| Générateurs d'apps no-code | Tapcart (Shopify, ≈250 à 1000 $/mois), GoodBarber, Shoutem, Blink | segment e-commerce et agences, cher ; pas notre cible indé mais prouve la valeur du « tout en un » |
+| Localisation, engagement, UGC | Smartcat, Gridly, Iterable, HeyGen (200 M$ ARR annoncé), Upfluence, Aspire | enterprise ; HeyGen est le seul géant (déclaration éditeur) |
+| Finance d'abonnements, crash | Recurly, Orb, Lago, BugSplat | orientés SaaS web, peu pertinents pour des indés iOS |
+
+Trous restants : Apple Ads (tous les outils trouvés étaient déjà listés), ASO/mots-clés, screenshots, avis d'apps et CI/CD mobile (non couverts ce passage), Reddit, revenus d'indés prouvés ≥10 k$/mois.
