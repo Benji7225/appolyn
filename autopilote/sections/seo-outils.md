@@ -28,5 +28,11 @@ Les compteurs de caractères existent déjà ailleurs : on se distingue par le n
 - Honnêteté : le champ mots-clés caché et les classements ne sont pas visibles de l'extérieur, c'est écrit sur la page ; le sous-titre n'est pas toujours renvoyé par iTunes Lookup : signalé « non exposé », jamais compté en erreur. Les seuils (20 car., 5 captures, 500 car., 180/365 jours, 4/4,5★, 50 avis) sont des heuristiques d'Appolyn, pas des règles Apple.
 - Non testé contre le vrai service iTunes (hors réseau autorisé de la session) ni dans un navigateur.
 
+## Passage 03/12/2026 : comparateur de deux fiches + llms.txt
+- Concurrents revus (fiches du dépôt, pas de nouvelle recherche web ce passage) : AppDrift (audit/outils gratuits), AppLaunchFlow, AppScreenshotStudio (llms.txt, /compare), Sonar et Superwall (doc lisible par IA). Aucun outil gratuit « deux apps côte à côte » trouvé dans ces fiches (non confirmé ailleurs).
+- Fait : `/tools/app-store-listing-compare` (route `app/api/tools/listing-compare`, `lib/listing-compare.ts` pur, `components/tools/listing-compare.tsx`) : titre, sous-titre, note, nombre d'avis, captures, langues, dernière mise à jour, prix ; vainqueur par ligne seulement quand la comparaison a un sens (pas la description, pas l'ancienneté) ; phrases de synthèse. FAQ + JSON-LD, sitemap, index /tools. `/llms.txt` (route statique) listant outils, blog, docs.
+- Honnêteté : aucune estimation de revenu ou de mots-clés ; la page dit ce qui n'est pas public.
+- Non testé contre le vrai service iTunes ni dans un navigateur ; logique testée à la main.
+
 ## Reste
-Aperçu de fiche, pages « Appolyn vs X », llms.txt, vérificateur par URL App Store (via iTunes API), pages programmatiques.
+Aperçu de fiche, pages « Appolyn vs X » (faits à sourcer), llms-full.txt, pages programmatiques par catégorie, lien « Comparer » depuis l'audit.

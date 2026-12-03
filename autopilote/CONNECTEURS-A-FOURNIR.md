@@ -18,3 +18,6 @@ Aucune nouvelle clé (content-ideas réutilise ANTHROPIC_API_KEY déjà listée)
 
 ## Passage 15 (02/12/2026)
 Aucune nouvelle clé (site : carte « Prêt pour l'App Store » calculée depuis les données existantes).
+
+## Passage 16 (03/12/2026)
+Aucune nouvelle clé (comparateur de fiches et llms.txt : API iTunes Lookup publique).

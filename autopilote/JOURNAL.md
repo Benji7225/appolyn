@@ -21,6 +21,12 @@
 
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
+03/12/2026 · pilote produit · passage 16 · SEO technique et outils gratuits
+- Recherche : fiches et idées du dépôt (AppDrift, AppLaunchFlow, AppScreenshotStudio, Sonar, Superwall) ; pas de nouvelle recherche web. Détail dans `sections/seo-outils.md`.
+- Fait : outil gratuit `/tools/app-store-listing-compare` (deux liens App Store → tableau côte à côte, vainqueur par ligne quand pertinent, synthèse, appel à l'inscription), route `app/api/tools/listing-compare`, `lib/listing-compare.ts`; `/llms.txt`; sitemap et index /tools. Aucune migration, aucune clé.
+- Vérifié : typecheck, lint (rien de nouveau), build OK (variables factices) ; logique testée à la main sur deux fiches fictives. NON testé contre l'API iTunes réelle ni dans un navigateur.
+- Reste : pages « Appolyn vs X » sourcées, llms-full.txt, pages par catégorie, Duo iPhone (avril 2027). Prochain passage : `press-kit`.
+
 02/12/2026 · pilote produit · passage 15 · `site`
 - Recherche : fiches et lignes du dépôt (Carrd, Framer, AppLaunchFlow, NewAppLander, Landico, Landingsite.ai, Unicorn Platform), pas de nouvelle recherche web. Détail dans `sections/site.md`.
 - Fait : carte « Prêt pour l'App Store » sur la page Site : adresses à coller dans App Store Connect (marketing, assistance, confidentialité) avec Copier/Ouvrir, 7 vérifications (4 bloquantes, 3 conseils) et lien « Corriger ». `lib/site-readiness.ts`, `components/site/readiness-card.tsx`, `app/(dashboard)/app/site/page.tsx` (la ligne du site charge désormais pages, overrides, content ; rechargée après « Rafraîchir »). Aucune migration.
