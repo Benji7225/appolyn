@@ -1,3 +1,5 @@
+03/12/2026 · SEO · App Store Connect Analytics Metrics Explained: Why Your Downloads, Installs and Conversion Rate Don't Match · app-store-connect-analytics-metrics-explained-why-your-numbers-dont-match · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, proxy 403)
+
 03/12/2026 · veille · passage 16 · 15 lignes approfondies (Wily, Review Agent, AppReviews.ai, UGCMade, TesterBuddy, AppX, ListingShots, Kickstart, ShipNotes, Vista Social, iSwift.dev, Hoopvia, Ship Happens, AppGlance, AppIconGenerator ; aucune n'était « à approfondir », les plus maigres prises) ; 28 acteurs ajoutés (total 431, CSV 13 colonnes, sans doublon nom/domaine ; deux lignes plus anciennes, Rocket.new et Firebase, ont 19 champs à cause de points-virgules internes, à réparer) ; 3 fiches écrites (later 118 lignes, framer 118, adjust 112 ; aucune fiche de plus de 60 jours) ; categories.md et idees.md mis à jour. Domaines bloqués (ENOTFOUND) : framer.com, later.com, adjust.com, apps.apple.com, trustmrr.com, post-bridge.com ; les sites éditeurs n'ont pas été lus, tout vient d'extraits WebSearch. Points douteux : prix divergents (Tapcart, Gridly, Upfluence, Smartcat, GoodBarber, Starter Story, Zernio) ; domaines non confirmés (ChottuLink, Startup Fame, AppBoom, CatMRR, Zernio, LinkHopp, Turbo0) ; Tiny Startups revenus contradictoires ; seul Post Bridge (≈32 k$/30 jours) et HeyGen (200 M$ ARR déclaré) ≥10 k$/mois ; sous-agents utilisés, faits non relus un par un. Reste : Apple Ads, ASO, screenshots, avis, CI/CD mobile, Reddit, revenus d'indés prouvés.
 
 02/12/2026 · SEO · TestFlight for Indie Developers: 90-Day Expiration, Beta App Review and Public Links Explained · testflight-external-testing-90-day-expiration-and-beta-app-review-guide · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, code 000)
@@ -19,7 +21,6 @@
 
 # Journal du pilote automatique Appolyn
 
-03/12/2026 · SEO · App Store Connect Analytics Metrics Explained: Why Your Downloads, Installs and Conversion Rate Don't Match · app-store-connect-analytics-metrics-explained-why-your-numbers-dont-match · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, proxy 403)
 
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
