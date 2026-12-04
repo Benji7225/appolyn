@@ -24,6 +24,9 @@
 
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
+04/12/2026 · veille · passage 17 · 15 lignes approfondies (Orb, Indie App Accelerator (Skool), Iterable, Aspire, Recurly, Lago, Upfluence, Shoutem, SideProjectors, BugSplat, CatMRR, Gridly, Startup Fame, Turbo0, QR TIGER ; aucune n'était « à approfondir », les plus maigres prises) ; 30 acteurs ajoutés (total 461, CSV 13 colonnes validé, fins de ligne CRLF conservées, sans doublon nom ; domaines produits non vérifiés un par un pour Product Hunt/npm) ; 3 fiches écrites (posthog 119 lignes, trustmrr 119, braze 122 ; aucune fiche de plus de 60 jours) ; categories.md et idees.md mis à jour. Domaines bloqués (ENOTFOUND) : trustmrr.com, posthog.com, braze.com, docs.bugsplat.com, mcpservers.org, index.dodopayments.com, producthunt.com, ai.g2.com, apps.apple.com ; presque tout vient d'extraits WebSearch. Points douteux : revenus d'Upfluence, Aspire, Recurly, Lago = estimations de trackers ; Orb racheté par Adyen (335 M$, 01/07/2026) ; prix divergents (Asoly, Rwiz AI, Tilda, Webflow, Qwoted non vérifié) ; CatMRR possiblement hors ligne ; Mocha écarté (fermeture non confirmée) ; aucun nouvel acteur indé ≥10 k$/mois avec preuve sauf Simple Analytics (34,4 k$ MRR) ; sous-agents utilisés, faits non relus un par un. Reste : Apple Ads, screenshots, CI/CD mobile, revenus d'indés iOS prouvés.
+
+
 03/12/2026 · pilote produit · passage 16 · SEO technique et outils gratuits
 - Recherche : fiches et idées du dépôt (AppDrift, AppLaunchFlow, AppScreenshotStudio, Sonar, Superwall) ; pas de nouvelle recherche web. Détail dans `sections/seo-outils.md`.
 - Fait : outil gratuit `/tools/app-store-listing-compare` (deux liens App Store → tableau côte à côte, vainqueur par ligne quand pertinent, synthèse, appel à l'inscription), route `app/api/tools/listing-compare`, `lib/listing-compare.ts`; `/llms.txt`; sitemap et index /tools. Aucune migration, aucune clé.

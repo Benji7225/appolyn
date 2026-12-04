@@ -1,4 +1,4 @@
-# Carte du marché (mise à jour 03/12/2026, passage 16 : 431 acteurs, voir liste.csv)
+# Carte du marché (mise à jour 04/12/2026, passage 17 : 461 acteurs, voir liste.csv)
 
 Cible à terme : 300 à 500 acteurs. Sources : WebSearch, G2, Capterra, comparatifs (les sites éditeurs sont presque tous bloqués, voir JOURNAL.md). Les prix et revenus tiers divergent souvent : voir la ligne de chaque acteur.
 
@@ -241,3 +241,22 @@ Constat : aucun des 21 n'atteint 10 000 $/mois avec une source ; les 10 k+ reste
 | Finance d'abonnements, crash | Recurly, Orb, Lago, BugSplat | orientés SaaS web, peu pertinents pour des indés iOS |
 
 Trous restants : Apple Ads (tous les outils trouvés étaient déjà listés), ASO/mots-clés, screenshots, avis d'apps et CI/CD mobile (non couverts ce passage), Reddit, revenus d'indés prouvés ≥10 k$/mois.
+
+## Ajouts du passage 17 (04/12/2026) : 30 acteurs, total 461
+| Catégorie | Nouveaux acteurs | Lecture |
+|---|---|---|
+| ASO et mots-clés (outils d'indés, MCP) | Asoly (app Mac + MCP, Pro 9,99 €/mois selon miroirs, non confirmé), aso-mcp (PyPI, MIT, gratuit), App Store Operator, Lite ASO, KeyASO, Appcompete ASO, HackTheStore | vague d'outils ASO locaux ou MCP gratuits à 0-10 € : le mot-clé seul devient une commodité, la valeur d'Appolyn doit être la publication multilingue et le reste du cycle |
+| Veille d'apps | PageCrawl (alertes de changement de fiche store) | surveillance de pages générique, pas pensée app |
+| Revenus d'indés vérifiés | Scrappy Startups, Unicorne (sur base TrustMRR), StartupRank, BeliveMRR, MakerLead | clones et classements autour de TrustMRR (fiche écrite) : tous lisent Stripe, aucun l'App Store Connect |
+| Avis | Rwiz AI (289 $ paiement unique selon G2, 89 $ selon d'autres) | prix unique, concurrence directe des réponses IA d'Appolyn |
+| Communautés | Reddit r/iOSProgramming | canal de diffusion, pas un produit |
+| Landing pages / sites | Webflow (~280 M$ 2024, Sacra), Tilda | généralistes, grosses bases ; aucune liaison aux données d'app |
+| Réseaux sociaux | Sprout Social (~457,5 M$ 2025, source secondaire), Agorapulse, Sendible | gamme entreprise/agences, chère ; hors cible indé |
+| CI/CD et tests mobiles | Buildkite, Moropo (tests Maestro sans Mac) | Moropo cible les équipes Expo |
+| Analytics web privacy | Fathom (~1 M$/mois, estimation Starter Story), Simple Analytics (34,4 k$ MRR, page Open Startup), Matomo | pour le site d'app d'Appolyn ; modèle « open startup » à imiter |
+| Localisation | DeepL, Localise.biz | traduction brute : Appolyn ajoute le contexte App Store |
+| Kit presse | Qwoted (mise en relation journalistes-experts) | piste d'outreach, pas un kit |
+| IA générative | v0 (Vercel), Higgsfield (~230 M$ ARR, Sacra) | v0 : générateur d'UI web ; Higgsfield : vidéos IA pour pubs |
+
+Fiches écrites ce passage : PostHog, TrustMRR, Braze. Braze : 738,2 M$ de revenu FY26 (+24,4 %), contrat médian ~88,5 k$/an selon Vendr, hors cible indé. Écartés : Mocha (fermeture au 01/08/2026 non confirmée). Trous restants : Apple Ads (rien de nouveau trouvé), screenshots, CI/CD mobile, vrais revenus ≥10 k$/mois d'apps iOS indés avec preuve.
+

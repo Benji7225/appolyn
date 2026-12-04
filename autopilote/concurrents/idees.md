@@ -317,3 +317,21 @@
 ### stratégie
 - 28 nouveaux acteurs ; seuls Post Bridge (32 k$/30 jours) et HeyGen (200 M$ ARR, déclaré) dépassent 10 k$/mois avec source. Le marché des apps no-code (Tapcart, GoodBarber, Shoutem) facture 100 à 1000 $/mois : place pour un « Shopify des apps indés » à ~20 €/mois.
 
+## Ajouts du passage 17 (04/12/2026)
+### SEO / site
+- PostHog (fiche posthog.md) : changelog public daté, une page par entrée avec version .md, docs en Markdown + llms.txt, pages de comparaison maintenues, tutoriels d'installation par SDK. À copier.
+- Braze (fiche braze.md) : glossaire et articles d'initiation traduits qui captent la recherche multilingue ; docs avec changelog par SDK. À copier pour le blog Appolyn.
+### keywords / apps
+- Asoly, aso-mcp, App Store Operator, Lite ASO (getasoly.com, pypi.org/project/aso-mcp) : ASO via serveur MCP (Claude, Cursor), gratuit ou ~10 €. Faire mieux : exposer aussi un MCP Appolyn (lecture des mots-clés, publication) ; ne pas vendre le mot-clé seul.
+### competitors
+- PageCrawl (pagecrawl.io) : alertes sur changement de prix, titre, screenshots d'une fiche. Copier : alerte « un concurrent a changé sa fiche » dans la section competitors.
+### launch / site / press-kit
+- TrustMRR (fiche fiches/trustmrr.md) : vérification en lecture seule, actualisation horaire, pages publiques par app, API. Faire mieux : badge de revenu vérifié via App Store Connect/RevenueCat, lié au site d'app et au kit presse ; libellé « vérifié » / « déclaré » sur chaque chiffre. Éviter : chiffres contradictoires sur une page.
+- Simple Analytics (page Open Startup) : transparence des revenus comme levier de confiance ; option pour Appolyn.
+### reviews
+- Rwiz AI (G2) : réponses IA en paiement unique (289 $ vs 89 $ selon sources) : prix unique comme argument, à surveiller.
+### notifications / clients
+- Braze : à éviter : prix au MAU opaque, courbe d'apprentissage ; un indé veut des parcours prêts (notif de lancement, relance d'essai).
+### stratégie
+- 30 acteurs ajoutés ; peu de revenu prouvé ≥10 k$/mois chez les petits (Simple Analytics 34,4 k$ MRR). Les outils ASO tombent à 0-10 € : se différencier par le cycle complet (publier, mesurer, répondre, lancer).
+
