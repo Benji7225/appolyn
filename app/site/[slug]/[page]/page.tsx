@@ -84,6 +84,7 @@ export default async function PublicSitePagePage({ params }: { params: { slug: s
   const others: NavLink[] = PAGE_DEFS
     .filter((d) => d.key !== params.page && effectivePage(d.key, site.pages, ctx)?.active)
     .map((d) => ({ href: `/site/${params.slug}/${d.key}`, label: d.label }));
+  others.push({ href: `/site/${params.slug}/press`, label: 'Presse' });
 
   return (
     <div style={theme.vars as unknown as CSSProperties} className="min-h-screen bg-[var(--surface)] text-[var(--ink)] antialiased">

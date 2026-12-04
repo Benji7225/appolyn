@@ -55,6 +55,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const domain = s.overrides?.domain?.trim();
       const siteBase = domain ? `https://${domain}` : `${BASE}/site/${s.slug}`;
       siteRoutes.push({ url: siteBase, lastModified, changeFrequency: 'weekly', priority: 0.5 });
+      siteRoutes.push({ url: `${siteBase}/press`, lastModified, changeFrequency: 'monthly', priority: 0.3 });
       for (const key of PAGE_KEYS) {
         // Pages annexes actives par défaut (désactivée seulement si active === false).
         if (s.pages?.[key]?.active !== false) {

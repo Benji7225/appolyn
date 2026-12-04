@@ -27,6 +27,12 @@
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
 
+04/12/2026 · pilote produit · passage 17 · `press-kit`
+- Recherche : WebSearch (guides de kits presse, presskit()/dopresskit, PressKitHero, Sonar) + lignes du dépôt ; sites éditeurs non lus, tout vient d'extraits. Détail et sources dans `sections/press-kit.md`.
+- Fait : page presse publique `/site/<slug>/press` (fiche technique, accroche, à propos, icône et captures à télécharger, contact), lien « Presse » dans le pied du site et le sitemap ; dashboard press-kit enrichi (lien à copier, liste « Prêt pour un journaliste ? », textes FR/EN, mail de pitch à personnaliser, rien envoyé). `lib/press-kit.ts`, `app/site/[slug]/press/page.tsx`, `app/(dashboard)/app/press-kit/page.tsx`. Aucune migration, aucune clé.
+- Vérifié : typecheck, lint (aucun nouvel avertissement), build OK (variables factices). Non testé dans un navigateur ni contre l'API iTunes ou Supabase réels.
+- Reste : ZIP des visuels, page presse en anglais, citations de presse, analytics de visites. Prochain passage : `clients` (attribution, SDK).
+
 03/12/2026 · pilote produit · passage 16 · SEO technique et outils gratuits
 - Recherche : fiches et idées du dépôt (AppDrift, AppLaunchFlow, AppScreenshotStudio, Sonar, Superwall) ; pas de nouvelle recherche web. Détail dans `sections/seo-outils.md`.
 - Fait : outil gratuit `/tools/app-store-listing-compare` (deux liens App Store → tableau côte à côte, vainqueur par ligne quand pertinent, synthèse, appel à l'inscription), route `app/api/tools/listing-compare`, `lib/listing-compare.ts`; `/llms.txt`; sitemap et index /tools. Aucune migration, aucune clé.

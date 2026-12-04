@@ -42,3 +42,4 @@
 - launch · (fait 30/11) étapes de conformité, « Comment faire », prochaine étape · date de lancement + compte à rebours (migration), auto-détection site/kit presse, rappels via notifications, modèles de posts Product Hunt/Show HN · haute
 - content-ideas · (fait 01/12) étoile, brouillon de post en un clic · calendrier de la semaine, légende/hashtags dans le menu d'idées du cockpit, lien vers le post précis · moyenne
 - site · (fait 02/12) carte « Prêt pour l'App Store » (adresses ASC + vérifications) · page Support dédiée, générateur de politique de confidentialité guidé, Smart App Banner, mur d'avis, vérification serveur des URL · haute
+- press-kit · (fait 04/12) page presse publique /press, liste de contrôle, textes FR/EN, mail de pitch · ZIP des visuels, page presse en anglais, citations de presse éditables, analytics de visites (migration), mockups d'appareils · haute

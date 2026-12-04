@@ -5,7 +5,12 @@ import { supabase } from '@/lib/supabase';
 import { useDashboard } from '@/lib/app-context';
 import { PageHeader, EmptyState } from '@/components/dashboard/shell';
 import { getCache, setCache } from '@/lib/cache';
-import { Megaphone, Lock, RefreshCw, Copy, Check, Download, ExternalLink, Star } from 'lucide-react';
+import { Megaphone, Lock, RefreshCw, Copy, Check, Download, ExternalLink, Star, CircleCheck, CircleAlert } from 'lucide-react';
+import { factSheet, boilerplate, oneLiner, pitchEmail, pressChecks, type PressData, type PressLang } from '@/lib/press-kit';
+
+// La table published_sites n'est pas dans les types générés : accès non typé.
+const db = supabase as unknown as { from: (t: string) => any };
+type SiteRow = { slug: string; active?: boolean; overrides?: { contactEmail?: string; domain?: string } | null };
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -59,6 +64,16 @@ export default function PressKitPage() {
   const [data, setData] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [site, setSite] = useState<SiteRow | null>(null);
+  const [lang, setLang] = useState<PressLang>('fr');
+
+  useEffect(() => {
+    if (!selectedApp?.id) { setSite(null); return; }
+    let alive = true;
+    db.from('published_sites').select('slug, active, overrides').eq('app_id', selectedApp.id).maybeSingle()
+      .then(({ data: r }: { data: SiteRow | null }) => { if (alive) setSite(r ?? null); });
+    return () => { alive = false; };
+  }, [selectedApp?.id]);
 
   const load = useCallback(async () => {
     if (!ascAppId) { setData(null); return; }
@@ -99,6 +114,22 @@ export default function PressKitPage() {
 
   const shots = data ? [...data.screenshots, ...data.ipadScreenshots] : [];
   const icon = data?.artworkUrl || data?.iconUrl || '';
+
+  const pd: PressData | null = data ? {
+    name: data.title, seller: data.sellerName, genre: data.genre, price: data.formattedPrice,
+    rating: data.averageRating, ratingCount: data.ratingCount, version: data.version,
+    releaseDate: data.releaseDate, updatedDate: data.currentVersionReleaseDate, fileSizeBytes: data.fileSizeBytes,
+    minOs: data.minimumOsVersion, contentRating: data.contentRating, languages: data.languages, url: data.url, description: data.description,
+  } : null;
+  const live = !!site && site.active !== false;
+  const domain = site?.overrides?.domain?.trim();
+  const pressUrl = site ? (domain ? `https://${domain}/press` : `https://appolyn.io/site/${site.slug}/press`) : '';
+  const contactEmail = site?.overrides?.contactEmail?.trim();
+  const checks = pd ? pressChecks({ ...pd, screenshotCount: data!.screenshots.length, hasIcon: !!icon, contactEmail, sitePublished: live }) : [];
+  const facts = pd ? factSheet(pd, lang) : [];
+  const factsText = facts.map((f) => `${f.label} : ${f.value}`).join('\n');
+  const about = pd ? boilerplate(pd, lang) : '';
+  const pitch = pd ? pitchEmail(pd, { lang, pressUrl: live ? pressUrl : undefined, email: contactEmail }) : null;
 
   const markdown = data ? [
     `# ${data.title}`,
@@ -151,6 +182,75 @@ export default function PressKitPage() {
               <a href={icon} download target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs rounded-md border border-border/60 px-2.5 py-1 hover:bg-accent transition-colors shrink-0">
                 <Download className="h-3.5 w-3.5" /> Icône
               </a>
+            )}
+          </div>
+
+          {/* Page presse publique */}
+          <div className="bg-card border border-border/50 rounded-xl p-5">
+            <h3 className="text-sm font-medium mb-1">Ta page presse publique</h3>
+            {live ? (
+              <>
+                <p className="text-xs text-muted-foreground mb-3">Une seule adresse à envoyer aux journalistes : fiche technique, texte de présentation, icône et captures à télécharger. Elle se met à jour toute seule avec ta fiche App Store.</p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <code className="text-xs bg-muted/50 rounded-md px-2.5 py-1.5 break-all">{pressUrl}</code>
+                  <CopyButton text={pressUrl} label="Copier le lien" />
+                  <a href={pressUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-xs rounded-md border border-border/60 px-2.5 py-1 hover:bg-accent transition-colors">
+                    <ExternalLink className="h-3.5 w-3.5" /> Ouvrir
+                  </a>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Publie d&apos;abord le site de ton app : la page presse en fait partie, sans rien à saisir.{' '}
+                <a href="/app/site" className="text-primary hover:underline">Aller à la page Site →</a>
+              </p>
+            )}
+          </div>
+
+          {/* Prêt pour un journaliste ? */}
+          <div className="bg-card border border-border/40 rounded-xl p-5">
+            <h3 className="text-sm font-medium mb-3">Prêt pour un journaliste ?</h3>
+            <ul className="space-y-2.5">
+              {checks.map((c) => (
+                <li key={c.id} className="flex items-start gap-2.5 text-sm">
+                  {c.ok ? <CircleCheck className="h-4 w-4 text-emerald-500 mt-0.5 shrink-0" /> : <CircleAlert className="h-4 w-4 text-amber-500 mt-0.5 shrink-0" />}
+                  <div><p className="font-medium">{c.label}</p><p className="text-xs text-muted-foreground">{c.detail}</p></div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Textes prêts à copier */}
+          <div className="bg-card border border-border/40 rounded-xl p-5 space-y-5">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <h3 className="text-sm font-medium">Textes prêts à copier</h3>
+              <div className="inline-flex rounded-md border border-border/60 overflow-hidden text-xs" role="group" aria-label="Langue des textes">
+                {(['fr', 'en'] as const).map((l) => (
+                  <button key={l} type="button" onClick={() => setLang(l)} aria-pressed={lang === l}
+                    className={`px-3 py-1 ${lang === l ? 'bg-primary text-primary-foreground' : 'hover:bg-accent'}`}>{l === 'fr' ? 'Français' : 'English'}</button>
+                ))}
+              </div>
+            </div>
+            {pd && oneLiner(pd.description) && (
+              <div>
+                <div className="flex items-center justify-between mb-1 gap-3"><p className="text-xs font-medium text-muted-foreground">Accroche (tirée de ta description)</p><CopyButton text={oneLiner(pd.description)} /></div>
+                <p className="text-sm">{oneLiner(pd.description)}</p>
+              </div>
+            )}
+            <div>
+              <div className="flex items-center justify-between mb-1 gap-3"><p className="text-xs font-medium text-muted-foreground">À propos (bas de communiqué)</p><CopyButton text={about} /></div>
+              <p className="text-sm text-muted-foreground leading-relaxed">{about}</p>
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-1 gap-3"><p className="text-xs font-medium text-muted-foreground">Fiche technique</p><CopyButton text={factsText} /></div>
+              <pre className="text-xs text-muted-foreground whitespace-pre-wrap font-sans leading-relaxed">{factsText}</pre>
+            </div>
+            {pitch && (
+              <div>
+                <div className="flex items-center justify-between mb-1 gap-3"><p className="text-xs font-medium text-muted-foreground">Mail de pitch (à personnaliser avant d&apos;envoyer : Appolyn n&apos;envoie rien)</p><CopyButton text={`${pitch.subject}\n\n${pitch.body}`} label="Copier le mail" /></div>
+                <p className="text-sm font-medium">{pitch.subject}</p>
+                <pre className="mt-1 text-xs text-muted-foreground whitespace-pre-wrap font-sans leading-relaxed rounded-lg bg-muted/40 p-3">{pitch.body}</pre>
+              </div>
             )}
           </div>
 

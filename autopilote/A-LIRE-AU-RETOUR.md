@@ -16,6 +16,7 @@
 - `reviews` : carte « En bref », filtres Sans réponse/Répondus, recherche, tri, CSV, brouillons IA en lot (avis 1-3★, jamais publiés sans clic), 200 avis chargés. **Redéployer l'edge function `asc-proxy`** (plafond relevé de 50 à 200) ; clé Anthropic déjà listée.
 - `launch` : 6 étapes de conformité/lancement (assistance, confidentialité, review, suppression de compte, page de l'app, annuaires), « Comment faire » avec liens, « Ta prochaine étape ». Aucune clé, aucune migration.
 - `content-ideas` : étoile « Garder » (survit à la régénération), filtre des gardées, « Créer un brouillon de post » (brouillon TikTok/Instagram/YouTube dans Contenu organique, rien publié). Aucune clé, aucune migration (la table `content_ideas` n'a pas de migration dans le dépôt : vérifier qu'elle existe en production).
+- `press-kit` : page presse publique `/site/<slug>/press` (liée dans le pied du site et le sitemap) + dashboard : liste « Prêt pour un journaliste ? », accroche, à propos, fiche technique, mail de pitch FR/EN à copier (rien d'envoyé). Aucune clé, aucune migration.
 
 ## Clés à fournir
 Voir `CONNECTEURS-A-FOURNIR.md`.

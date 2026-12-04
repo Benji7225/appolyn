@@ -333,6 +333,7 @@ export default async function PublicSitePage({ params }: { params: { slug: strin
   const navPages: NavLink[] = PAGE_DEFS
     .filter((d) => effectivePage(d.key, site.pages, pageCtx)?.active)
     .map((d) => ({ href: `/site/${params.slug}/${d.key}`, label: d.label }));
+  navPages.push({ href: `/site/${params.slug}/press`, label: 'Presse' });
 
   // FAQ on-page (SEO + rich results Google) : SEULEMENT si le dev a VRAIMENT rédigé
   // sa FAQ. Les pages sont pré-remplies avec un modèle d'instructions ; on ne publie
