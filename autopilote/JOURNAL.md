@@ -27,6 +27,8 @@
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
 
+04/12/2026 · SEO · How to Respond to Negative App Store Reviews: Reply, Report a Concern or Reset Your Rating · how-to-respond-to-negative-app-store-reviews-reply-report-or-reset · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, proxy 403)
+
 04/12/2026 · pilote produit · passage 17 · `press-kit`
 - Recherche : WebSearch (guides de kits presse, presskit()/dopresskit, PressKitHero, Sonar) + lignes du dépôt ; sites éditeurs non lus, tout vient d'extraits. Détail et sources dans `sections/press-kit.md`.
 - Fait : page presse publique `/site/<slug>/press` (fiche technique, accroche, à propos, icône et captures à télécharger, contact), lien « Presse » dans le pied du site et le sitemap ; dashboard press-kit enrichi (lien à copier, liste « Prêt pour un journaliste ? », textes FR/EN, mail de pitch à personnaliser, rien envoyé). `lib/press-kit.ts`, `app/site/[slug]/press/page.tsx`, `app/(dashboard)/app/press-kit/page.tsx`. Aucune migration, aucune clé.
