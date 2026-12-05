@@ -7,6 +7,8 @@ import { supabase } from '@/lib/supabase';
 import { FUNNEL_COLOR } from '@/lib/funnel';
 import { SdkModal } from '@/components/dashboard/sdk-modal';
 import { SdkStatusBanner } from '@/components/dashboard/sdk-status';
+import { AcquisitionCard } from '@/components/clients/acquisition-card';
+import { displaySource } from '@/lib/campaign-links';
 
 // New tables aren't in the generated DB types yet; access them untyped.
 const db = supabase as unknown as { from: (t: string) => any };
@@ -206,7 +208,7 @@ export default function UsersPage() {
   const incomeBySource = useMemo(() => {
     const m: Record<string, { users: number; payers: number; revenue: number }> = {};
     for (const c of sdkClients) {
-      const src = (c.attributed_source && c.attributed_source.trim()) || 'Organique';
+      const src = displaySource(c.attributed_source);
       const rev = Number(c.total_revenue) || 0;
       const paid = !!c.has_purchased || rev > 0;
       const cell = (m[src] ??= { users: 0, payers: 0, revenue: 0 });
@@ -283,6 +285,8 @@ export default function UsersPage() {
           <Download className="h-4 w-4" /> Connecter mes utilisateurs
         </button>
       </div>
+
+      <AcquisitionCard storeUrl={selectedApp?.store_url} clients={sdkClients} />
 
       {/* Segmentation : répartition par propriété collectée dans l'app */}
       {segments.length > 0 && (

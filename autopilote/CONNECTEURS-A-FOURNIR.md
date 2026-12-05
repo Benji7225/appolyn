@@ -21,3 +21,6 @@ Aucune nouvelle clé (site : carte « Prêt pour l'App Store » calculée depuis
 
 ## Passage 16 (03/12/2026)
 Aucune nouvelle clé (comparateur de fiches et llms.txt : API iTunes Lookup publique).
+
+## Passage 18 (05/12/2026)
+Aucune nouvelle clé (clients : liens de campagne construits localement ; le jeton fournisseur `pt` optionnel est saisi par l'utilisateur dans la page, non stocké).

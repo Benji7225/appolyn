@@ -31,6 +31,12 @@
 
 04/12/2026 · SEO · How to Respond to Negative App Store Reviews: Reply, Report a Concern or Reset Your Rating · how-to-respond-to-negative-app-store-reviews-reply-report-or-reset · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, proxy 403)
 
+05/12/2026 · pilote produit · passage 18 · `clients`
+- Recherche : fiches Branch, AppsFlyer, Adjust, Postback, RevenueCat, Adapty + liste.csv (Linkrunner, Appstack, Dub) ; WebSearch sur les liens de campagne Apple (pt/ct/mt, longueur max de ct divergente 30/40 : plafond 30). Détail dans `sections/clients.md`. Sites éditeurs non relus.
+- Fait : carte « D'où viennent tes utilisateurs ? » (couverture de source connue, rappel `setSource`, générateur de liens de campagne App Store par canal avec copie) ; « Organic »/« Organique » fusionnés. `lib/campaign-links.ts`, `components/clients/acquisition-card.tsx`, page Utilisateurs. Aucune migration, aucune clé.
+- Vérifié : typecheck, lint (un avertissement existant), build OK (variables factices) ; logique testée à la main (lien, jeton, couverture). Non testé dans un navigateur ni contre Supabase réel.
+- Reste : redirection /go/<canal> avec comptage (migration), alerte source inconnue, doc SDK. Prochain passage : `notifications`.
+
 04/12/2026 · pilote produit · passage 17 · `press-kit`
 - Recherche : WebSearch (guides de kits presse, presskit()/dopresskit, PressKitHero, Sonar) + lignes du dépôt ; sites éditeurs non lus, tout vient d'extraits. Détail et sources dans `sections/press-kit.md`.
 - Fait : page presse publique `/site/<slug>/press` (fiche technique, accroche, à propos, icône et captures à télécharger, contact), lien « Presse » dans le pied du site et le sitemap ; dashboard press-kit enrichi (lien à copier, liste « Prêt pour un journaliste ? », textes FR/EN, mail de pitch à personnaliser, rien envoyé). `lib/press-kit.ts`, `app/site/[slug]/press/page.tsx`, `app/(dashboard)/app/press-kit/page.tsx`. Aucune migration, aucune clé.
