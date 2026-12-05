@@ -28,6 +28,8 @@
 
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
+05/12/2026 · SEO · App Store ITMS-91053 'Missing API Declaration': How to Fix Your Privacy Manifest · app-store-privacy-manifest-itms-91053-missing-api-declaration-how-to-fix · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, proxy 403)
+
 
 04/12/2026 · SEO · How to Respond to Negative App Store Reviews: Reply, Report a Concern or Reset Your Rating · how-to-respond-to-negative-app-store-reviews-reply-report-or-reset · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, proxy 403)
 
