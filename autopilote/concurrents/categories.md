@@ -1,4 +1,4 @@
-# Carte du marché (mise à jour 04/12/2026, passage 17 : 461 acteurs, voir liste.csv)
+# Carte du marché (mise à jour 05/12/2026, passage 18 : 484 acteurs, voir liste.csv)
 
 Cible à terme : 300 à 500 acteurs. Sources : WebSearch, G2, Capterra, comparatifs (les sites éditeurs sont presque tous bloqués, voir JOURNAL.md). Les prix et revenus tiers divergent souvent : voir la ligne de chaque acteur.
 
@@ -260,3 +260,18 @@ Trous restants : Apple Ads (tous les outils trouvés étaient déjà listés), A
 
 Fiches écrites ce passage : PostHog, TrustMRR, Braze. Braze : 738,2 M$ de revenu FY26 (+24,4 %), contrat médian ~88,5 k$/an selon Vendr, hors cible indé. Écartés : Mocha (fermeture au 01/08/2026 non confirmée). Trous restants : Apple Ads (rien de nouveau trouvé), screenshots, CI/CD mobile, vrais revenus ≥10 k$/mois d'apps iOS indés avec preuve.
 
+
+## Ajouts du passage 18 (05/12/2026) : 23 acteurs, 15 lignes approfondies
+| Catégorie | Nouveaux acteurs | Lecture |
+|---|---|---|
+| CI/CD et tests mobiles | TestMu AI (ex LambdaTest, rebrand janv. 2026), Katalon, HeadSpin, Applitools, testRigor, Waldo (Tricentis, statut 2026 à confirmer), Buildstash (distribution de builds) | marché de tests dominé par l'entreprise, prix sur devis ; trou : tests/QA pensés pour l'indé, hors périmètre Appolyn mais à surveiller |
+| Apple Ads | Cascade (70 $/mois + 10 % des dépenses, multicanal) | toujours un trou : peu d'outils Apple Ads pour indés |
+| Feature flags, A/B, CDP | Flagsmith (~1,5 M$/an, estimation Latka), Unleash (série B 35 M$, mars 2026), DevCycle, Optimizely Feature Experimentation, RudderStack | outils d'équipes ; l'A/B de fiche store reste le créneau d'Appolyn |
+| Support et onboarding in-app | Intercom (~400 M$ ARR, estimation Sacra), Zendesk (200 M$ d'ARR IA déclaré), Appcues, Userpilot | acteurs lourds, aucun lié à l'App Store |
+| Privacy et conformité mobile | Usercentrics (Apps CMP), Didomi | prix sur devis ; trou : politique de confidentialité guidée pour indés |
+| Screenshots | Appshots (183 $ MRR, TrustMRR) | micro-acteur, prix d'entrée 8 $/mois |
+| Landing pages | Dorik (G2 4,6/5, dès 49 $/mois selon Capterra) | généraliste |
+| Communautés | MicroConf (Connect dès 49 $/mois) | canal de diffusion pour indés |
+| Générateurs d'apps IA | Softgen (33 $/an + IA à l'usage) | vibe coding généraliste |
+
+Lignes approfondies : HackTheStore, Lite ASO, KeyASO, Appcompete ASO, PageCrawl, Qwoted, Localise.biz, Higgsfield (revenu annualisé 700 M$ déclaré à la levée d'août 2026), Moropo, Rwiz AI, Fathom, Tilda, Sendible, Buildkite (~17,9 M$, Latka), Reddit r/iOSProgramming. Fiches écrites : Mixpanel, Amplitude (FY2025 343,2 M$), Firebase Crashlytics. Trous restants : Apple Ads, générateurs d'apps IA (aucun ajouté), attribution et push pour indés, revenus ≥10 k$/mois prouvés d'apps iOS indés.

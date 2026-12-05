@@ -335,3 +335,23 @@
 ### stratégie
 - 30 acteurs ajoutés ; peu de revenu prouvé ≥10 k$/mois chez les petits (Simple Analytics 34,4 k$ MRR). Les outils ASO tombent à 0-10 € : se différencier par le cycle complet (publier, mesurer, répondre, lancer).
 
+
+## Passage 18 (05/12/2026)
+### analytics
+- Mixpanel (fiches/mixpanel.md) : modèle à l'usage avec palier gratuit ; Amplitude (fiches/amplitude.md) : autocapture mobile et Session Replay. Copier : un tableau de bord prêt à l'emploi sans plan de tracking. Éviter : surcoûts de dépassement difficiles à prévoir (divergences de FAQ notées dans la fiche Amplitude).
+### health
+- Firebase Crashlytics (fiches/firebase-crashlytics.md) : gratuit, déjà installé chez beaucoup d'indés. Copier : lire les crashs de Crashlytics dans la vue « santé » plutôt que concurrencer. Éviter : promettre un suivi de crash propre sans SDK dédié.
+### competitors
+- PageCrawl (pagecrawl.io) : outil de veille générique à 8 $/mois (Capterra). Faire mieux : alerte spécifique fiche App Store, déjà dans nos données iTunes.
+### settings / clients
+- Flagsmith, Unleash, DevCycle (feature flags) : modèles « open source + cloud », palier gratuit. Copier : palier gratuit clair. Éviter : tarif au siège pour un indé seul.
+### site
+- Dorik (g2.com/products/dorik) et Appshots : micro-prix d'entrée (8 à 49 $/mois). Faire mieux : site d'app lié aux vraies données de la fiche, inclus dans l'abonnement.
+### press-kit
+- Qwoted (qwoted.com) : mise en relation journalistes-experts, prix élevé jugé pour petites entreprises (G2). Éviter : outreach payant ; proposer un kit prêt à envoyer.
+### reviews
+- Rwiz AI : prix incohérents selon sources (29 à 289 $) ; clarté du prix = argument face à lui.
+### onboarding / notifications
+- Userpilot, Appcues, Intercom : onboarding in-app lourd et cher (dès 249 $/mois pour Appcues/Userpilot selon comparatifs). Éviter : complexité ; un indé veut un parcours en 30 secondes.
+### stratégie
+- 23 acteurs ajoutés (total 484). Peu de revenu ≥10 k$/mois prouvé chez les petits ; les nouveaux sont surtout des acteurs d'entreprise adjacents.
