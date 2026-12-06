@@ -44,3 +44,4 @@
 - site · (fait 02/12) carte « Prêt pour l'App Store » (adresses ASC + vérifications) · page Support dédiée, générateur de politique de confidentialité guidé, Smart App Banner, mur d'avis, vérification serveur des URL · haute
 - press-kit · (fait 04/12) page presse publique /press, liste de contrôle, textes FR/EN, mail de pitch · ZIP des visuels, page presse en anglais, citations de presse éditables, analytics de visites (migration), mockups d'appareils · haute
 - clients · (fait 05/12) carte d'acquisition : couverture de source + liens de campagne App Store · redirection /go/<canal> avec comptage (migration), alerte « source inconnue élevée », doc SDK de setSource · Branch/Linkrunner/Dub · moyenne
+- notifications · (fait 06/12) opt-in par semaine/source/pays + conseils · alerte cloche « opt-in en baisse », envoi de push (clé APNs/OneSignal), opt-in par version d'app · OneSignal/Braze · moyenne

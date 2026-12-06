@@ -18,6 +18,7 @@
 - `content-ideas` : étoile « Garder » (survit à la régénération), filtre des gardées, « Créer un brouillon de post » (brouillon TikTok/Instagram/YouTube dans Contenu organique, rien publié). Aucune clé, aucune migration (la table `content_ideas` n'a pas de migration dans le dépôt : vérifier qu'elle existe en production).
 - `press-kit` : page presse publique `/site/<slug>/press` (liée dans le pied du site et le sitemap) + dashboard : liste « Prêt pour un journaliste ? », accroche, à propos, fiche technique, mail de pitch FR/EN à copier (rien d'envoyé). Aucune clé, aucune migration.
 - `clients` : carte « D'où viennent tes utilisateurs ? » (part des utilisateurs à source connue, rappel `Appolyn.setSource`, liens de campagne App Store par canal à copier ; les installs de ces liens se lisent dans App Store Connect › Analytics, pas dans Appolyn). Aucune clé, aucune migration.
+- `notifications` : page enrichie (opt-in par semaine, source et pays, couverture de la demande, conseils, extrait Swift). Mesure seulement : aucun push envoyé. Aucune clé, aucune migration.
 
 ## Clés à fournir
 Voir `CONNECTEURS-A-FOURNIR.md`.

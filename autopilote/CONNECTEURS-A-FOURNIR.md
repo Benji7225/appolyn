@@ -24,3 +24,6 @@ Aucune nouvelle clé (comparateur de fiches et llms.txt : API iTunes Lookup publ
 
 ## Passage 18 (05/12/2026)
 Aucune nouvelle clé (clients : liens de campagne construits localement ; le jeton fournisseur `pt` optionnel est saisi par l'utilisateur dans la page, non stocké).
+
+## Passage 19 (06/12/2026)
+Aucune nouvelle clé (notifications : lecture des événements SDK existants). Envoi de push éventuel plus tard : clé APNs ou compte OneSignal, non branché.

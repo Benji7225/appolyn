@@ -30,6 +30,12 @@
 
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
+06/12/2026 · pilote produit · passage 19 · `notifications`
+- Recherche : fiches OneSignal, Braze, RevenueCat + idees.md/liste.csv (Engagespot, MagicBell, Batch, WonderPush, Pushy, CleverTap) ; pas de nouvelle recherche web, sites éditeurs non relus. Détail dans `sections/notifications.md`.
+- Fait : page Notifications enrichie : opt-in par semaine, par source et par pays, couverture de la demande, conseils déduits des chiffres, état d'erreur, extrait Swift à copier ; repère « 55 % » non sourcé retiré. `lib/notification-optin.ts`, `app/(dashboard)/app/notifications/page.tsx`. Aucune migration, aucune clé.
+- Vérifié : typecheck, lint (avertissements existants seulement), build OK (variables factices) ; logique testée à la main sur des événements fictifs (dernière réponse prioritaire, semaines, sources). Non testé dans un navigateur ni contre Supabase réel.
+- Reste : alerte cloche « opt-in en baisse », envoi de push (clé requise), opt-in par version d'app. Prochain passage : SEO technique et outils gratuits (1 sur 4), puis `health`.
+
 05/12/2026 · SEO · App Store ITMS-91053 'Missing API Declaration': How to Fix Your Privacy Manifest · app-store-privacy-manifest-itms-91053-missing-api-declaration-how-to-fix · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, proxy 403)
 
 
