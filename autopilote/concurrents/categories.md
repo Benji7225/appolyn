@@ -275,3 +275,19 @@ Fiches écrites ce passage : PostHog, TrustMRR, Braze. Braze : 738,2 M$ de reven
 | Générateurs d'apps IA | Softgen (33 $/an + IA à l'usage) | vibe coding généraliste |
 
 Lignes approfondies : HackTheStore, Lite ASO, KeyASO, Appcompete ASO, PageCrawl, Qwoted, Localise.biz, Higgsfield (revenu annualisé 700 M$ déclaré à la levée d'août 2026), Moropo, Rwiz AI, Fathom, Tilda, Sendible, Buildkite (~17,9 M$, Latka), Reddit r/iOSProgramming. Fiches écrites : Mixpanel, Amplitude (FY2025 343,2 M$), Firebase Crashlytics. Trous restants : Apple Ads, générateurs d'apps IA (aucun ajouté), attribution et push pour indés, revenus ≥10 k$/mois prouvés d'apps iOS indés.
+
+
+## Ajouts du passage 19 (06/12/2026) : 27 acteurs, total 510, 15 lignes approfondies
+| Catégorie | Nouveaux acteurs | Lecture |
+|---|---|---|
+| Générateurs d'apps IA et no-code | Dyad (local, open source), Hostinger Horizons (web apps responsives seulement, pas d'app native App Store selon la FAQ Hostinger), AppNative, Greta (identité à confirmer : plusieurs produits du même nom), Zite (web, outils internes) | seul Dyad/AppNative visent vraiment le mobile ; le « build → store » reste ouvert pour Appolyn |
+| Apple Ads | Adoya, PeakASA, ASAPilot | trois petits outils d'enchères/monitoring, aucun avis indépendant trouvé ; les URL sont des pages Product Hunt ou de préproduction |
+| Attribution et deep links | Trackier (>5 M$/an déclaré), Affise MMP (~11,3 M$ en 2024, Latka), URLgenius | MMP d'affiliation orientés performance, hors cible indé |
+| Push | Reteno, Gravitec (web push seulement) | peu pertinents pour des indés iOS |
+| Revenus d'indés iOS prouvés | Cal AI (~2 M$/mois début 2025 ; chiffres d'interviews, TechCrunch dit ne pas pouvoir les valider), Slopes (1 M$ d'ARR en 2022, RevenueCat), portefeuille de Viktor Seraleev (60 k$/mois, Indie Hackers), MonAi (~50 k$/mois de portefeuille, Indie Hackers) | seuls ≥10 k$/mois de ce passage, tous déclaratifs |
+| Screenshots / mockups | Hotpot.ai, AppShotter, Screenhance | prix lus parfois via des pages de concurrents (biais) |
+| Avis | ReviewPilot (16 $/mois contre 1 500 INR selon sources), AppDesk for App Store Connect | concurrents directs des réponses IA |
+| UGC, finance d'apps, lancement | viral.app, Apptally, NewSub, miSales, Indie Dev Tools | micro-acteurs, domaines non confirmés |
+
+Lignes approfondies : BeliveMRR, MakerLead, StartupRank, Scrappy Startups, Unicorne, Applitools, Waldo, Simple Analytics, v0, aso-mcp, Appshots, Cascade, Katalon, Matomo, ListingShots. Fiches écrites : Singular (123 lignes), Baremetrics (147), Bubble (136). Correction : Baremetrics n'a pas été « racheté via Indie Hackers » mais vendu 4 M$ cash par Josh Pigford en 2020 (Indie Hackers, Startups For The Rest Of Us) ; acheteur Xenon Partners cité par Webrazzi seulement.
+Trous restants : Apple Ads (outils trop récents pour avoir des avis), générateurs d'apps natifs iOS, kit presse d'app, revenus d'indés vérifiés par une source indépendante. Base à 510 acteurs : le plafond de 500 est atteint, prochains passages = qualité et fiches.

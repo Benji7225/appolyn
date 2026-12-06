@@ -355,3 +355,17 @@
 - Userpilot, Appcues, Intercom : onboarding in-app lourd et cher (dès 249 $/mois pour Appcues/Userpilot selon comparatifs). Éviter : complexité ; un indé veut un parcours en 30 secondes.
 ### stratégie
 - 23 acteurs ajoutés (total 484). Peu de revenu ≥10 k$/mois prouvé chez les petits ; les nouveaux sont surtout des acteurs d'entreprise adjacents.
+
+## Ajouts du passage 19 (06/12/2026)
+### clients / analytics
+- Singular : plan gratuit jusqu'à 15 000 conversions sans carte (page prix via WebSearch) ; Growth ~0,05 $ par conversion selon un guide tiers, sinon sur devis. Copier : seuil gratuit chiffré et sans carte. Éviter : grille opaque. Source : fiches/singular.md.
+### finance
+- Baremetrics : prix en hausse en 2026 (Launch/Growth/Scale 49/189/749 $ selon tiers, ancienne grille 75/255/1152 $), add-ons à 129 $/mois ; reproche de prix sur G2. Copier : MRR/churn/LTV sans configuration et MCP. Faire mieux : prix plancher d'indé et lecture App Store/RevenueCat native. Source : fiches/baremetrics.md.
+### site / générateurs
+- Bubble : mobile natif sorti de bêta (12/11/2026 selon une recherche, à confirmer), builds mobiles inclus dans les plans, achats in-app en bêta ; Trustpilot ~1,6/5 contre G2 4,4. Copier : bouton « créer l'app mobile » depuis un projet existant. Éviter : prix à unités de charge incompréhensibles. Source : fiches/bubble.md.
+- Hostinger Horizons : web apps seulement (FAQ Hostinger) : ne pas le compter comme concurrent du build iOS. Dyad : générateur local open source (Pro 20 ou 30 $ selon sources) : référence pour un import « projet → fiche + lancement ».
+### stratégie
+- Indés iOS à ≥10 k$/mois documentés (Cal AI, Seraleev 60 k$, MonAi 50 k$, Indie Hackers/TechCrunch) : cible de communication « portefeuille d'apps » ; tous déclaratifs.
+- Outils Apple Ads (Adoya, PeakASA, ASAPilot) : trois entrants récents sans avis ; le créneau est ouvert mais encore sans preuve de demande.
+### SEO
+- Simple Analytics : page Open Startup publique (34,4 k$ de MRR) ; Matomo : paliers de prix par hits sur la page tarifs. Copier : prix par volume affichés et chiffres publics comme argument de confiance.
