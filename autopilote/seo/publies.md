@@ -20,3 +20,4 @@
 | 03/12/2026 | App Store Connect Analytics Metrics Explained: Why Your Downloads, Installs and Conversion Rate Don't Match | app-store-connect-analytics-metrics-explained-why-your-numbers-dont-match | app store connect analytics, conversion rate, metric definitions |
 | 04/12/2026 | How to Respond to Negative App Store Reviews: Reply, Report a Concern or Reset Your Rating | how-to-respond-to-negative-app-store-reviews-reply-report-or-reset | app store reviews, review responses, report a concern |
 | 05/12/2026 | App Store ITMS-91053 'Missing API Declaration': How to Fix Your Privacy Manifest (PrivacyInfo.xcprivacy) | app-store-privacy-manifest-itms-91053-missing-api-declaration-how-to-fix | privacy manifest, ITMS-91053, required reason api |
+| 06/12/2026 | App Store Phased Release: The 7-Day Rollout, How to Pause It and When to Skip It | app-store-phased-release-how-it-works-pause-and-release-to-all-users | phased release, app store connect, app update |
