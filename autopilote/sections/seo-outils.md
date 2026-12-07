@@ -36,3 +36,9 @@ Les compteurs de caractères existent déjà ailleurs : on se distingue par le n
 
 ## Reste
 Aperçu de fiche, pages « Appolyn vs X » (faits à sourcer), llms-full.txt, pages programmatiques par catégorie, lien « Comparer » depuis l'audit.
+
+## Passage 07/12/2026 : générateur de politique de confidentialité
+- Recherche : pas de nouvelle recherche web (fiches et idees.md du dépôt : idée « politique de confidentialité et consentement générés » notée au passage 20 avec Termageddon et CookieYes ; besoin absent d'Appolyn). Les catégories « App Privacy » sont les noms de l'étiquette d'App Store Connect ; la phrase sur l'URL de politique obligatoire est tirée des règles App Store Connect connues, à revérifier sur la page Apple.
+- Fait : `/tools/app-store-privacy-policy-generator` (`lib/privacy-policy.ts` pur, `components/tools/privacy-policy-generator.tsx`) : cases à cocher (compte, achats, analytics, crash, pubs, push, localisation, photos, santé, IA, enfants) → politique en markdown copiable + liste des catégories « App Privacy » à déclarer. 100 % navigateur, avertissement « pas un conseil juridique ». FAQ + JSON-LD, sitemap, index /tools, llms.txt ; lien « Comparer » depuis l'audit.
+- Limites : texte en anglais seulement, un seul modèle, pas de pages RGPD détaillées ; l'app n'enregistre rien. Non testé dans un navigateur.
+- Reste : version française, lien depuis la carte « Prêt pour l'App Store » du dashboard (Site) vers ce générateur, hébergement de la politique sur le site d'app, Smart App Banner.

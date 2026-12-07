@@ -33,6 +33,12 @@
 
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
+07/12/2026 · pilote produit · passage 20 · SEO technique et outils gratuits
+- Recherche : fiches et idees.md du dépôt (Termageddon, CookieYes, AppLaunchFlow, AppDrift) ; pas de nouvelle recherche web. Détail dans `sections/seo-outils.md`.
+- Fait : outil gratuit `/tools/app-store-privacy-policy-generator` (cases à cocher → politique copiable + catégories « App Privacy » à déclarer dans App Store Connect), `lib/privacy-policy.ts`, FAQ + JSON-LD, sitemap, index /tools, llms.txt ; lien « Compare it with another app » depuis l'audit. Aucune migration, aucune clé.
+- Vérifié : typecheck, lint, build OK (variables factices) ; générateur testé à la main (champs manquants, sections, cas « rien collecté »). Non testé dans un navigateur.
+- Reste : version française, lien depuis la carte « Prêt pour l'App Store » du dashboard, pages « Appolyn vs X » sourcées, llms-full.txt. Prochain passage : `health`.
+
 06/12/2026 · pilote produit · passage 19 · `notifications`
 - Recherche : fiches OneSignal, Braze, RevenueCat + idees.md/liste.csv (Engagespot, MagicBell, Batch, WonderPush, Pushy, CleverTap) ; pas de nouvelle recherche web, sites éditeurs non relus. Détail dans `sections/notifications.md`.
 - Fait : page Notifications enrichie : opt-in par semaine, par source et par pays, couverture de la demande, conseils déduits des chiffres, état d'erreur, extrait Swift à copier ; repère « 55 % » non sourcé retiré. `lib/notification-optin.ts`, `app/(dashboard)/app/notifications/page.tsx`. Aucune migration, aucune clé.

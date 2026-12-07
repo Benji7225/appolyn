@@ -14,6 +14,7 @@ const TOOLS = [
   { href: '/tools/app-store-screenshot-sizes', name: 'App Store screenshot sizes checker', desc: 'Every accepted iPhone and iPad size, and a checker for your files: size, format and transparency.' },
   { href: '/tools/app-store-listing-audit', name: 'App Store listing audit', desc: 'Paste any App Store link: title, subtitle, screenshots, description, updates, ratings and languages, with what to fix first.' },
   { href: '/tools/app-store-listing-compare', name: 'App Store listing comparison', desc: 'Your app against a competitor, side by side: title, ratings, screenshots, languages and update freshness.' },
+  { href: '/tools/app-store-privacy-policy-generator', name: 'iOS app privacy policy generator', desc: 'Tick what your app does with data: get a policy template and the App Privacy categories to declare in App Store Connect.' },
 ];
 
 export default function ToolsIndex() {

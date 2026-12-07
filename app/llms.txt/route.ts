@@ -11,6 +11,7 @@ const BODY = `# Appolyn
 - [App Store screenshot sizes checker](https://appolyn.io/tools/app-store-screenshot-sizes): accepted iPhone and iPad sizes and a checker for your files.
 - [App Store listing audit](https://appolyn.io/tools/app-store-listing-audit): audit any public App Store listing from its link.
 - [App Store listing comparison](https://appolyn.io/tools/app-store-listing-compare): compare two public listings side by side.
+- [iOS app privacy policy generator](https://appolyn.io/tools/app-store-privacy-policy-generator): tick what your app does with data, get a policy template and the App Privacy categories to declare.
 
 ## Guides
 

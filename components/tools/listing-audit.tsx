@@ -73,6 +73,7 @@ export function ListingAudit() {
             ))}
           </ul>
           <p className="mt-6 text-xs text-muted-foreground">Only what the public App Store shows is audited: the hidden keyword field and search rankings are not visible from outside. Appolyn reads them for your own app.</p>
+          <p className="mt-4 text-sm text-muted-foreground">Want to see how it stacks up? <Link href="/tools/app-store-listing-compare" className="underline">Compare it with another app</Link>.</p>
           <div className="mt-6 rounded-xl border border-border bg-muted/30 p-5">
             <p className="font-medium">Fix it in one place</p>
             <p className="mt-1 text-sm text-muted-foreground">Appolyn rewrites your listing with AI, checks keywords against real rankings and publishes it in 22+ languages through the App Store Connect API.</p>
