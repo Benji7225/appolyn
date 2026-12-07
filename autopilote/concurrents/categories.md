@@ -1,4 +1,4 @@
-# Carte du marché (mise à jour 05/12/2026, passage 18 : 484 acteurs, voir liste.csv)
+# Carte du marché (mise à jour 07/12/2026, passage 20 : 532 acteurs, voir liste.csv)
 
 Cible à terme : 300 à 500 acteurs. Sources : WebSearch, G2, Capterra, comparatifs (les sites éditeurs sont presque tous bloqués, voir JOURNAL.md). Les prix et revenus tiers divergent souvent : voir la ligne de chaque acteur.
 
@@ -291,3 +291,20 @@ Lignes approfondies : HackTheStore, Lite ASO, KeyASO, Appcompete ASO, PageCrawl,
 
 Lignes approfondies : BeliveMRR, MakerLead, StartupRank, Scrappy Startups, Unicorne, Applitools, Waldo, Simple Analytics, v0, aso-mcp, Appshots, Cascade, Katalon, Matomo, ListingShots. Fiches écrites : Singular (123 lignes), Baremetrics (147), Bubble (136). Correction : Baremetrics n'a pas été « racheté via Indie Hackers » mais vendu 4 M$ cash par Josh Pigford en 2020 (Indie Hackers, Startups For The Rest Of Us) ; acheteur Xenon Partners cité par Webrazzi seulement.
 Trous restants : Apple Ads (outils trop récents pour avoir des avis), générateurs d'apps natifs iOS, kit presse d'app, revenus d'indés vérifiés par une source indépendante. Base à 510 acteurs : le plafond de 500 est atteint, prochains passages = qualité et fiches.
+
+## Ajouts du passage 20 (07/12/2026) : 21 acteurs, total 532
+| Catégorie | Nouveaux acteurs | Lecture |
+|---|---|---|
+| Générateurs d'apps natifs iOS par IA | Bitrig, Superapp, Nativeline (Swift/SwiftUI) ; CatDoes (React Native/Expo) | trou « natif iOS » partiellement comblé ; aucun revenu trouvé, prix divergents, domaines propres non confirmés pour Bitrig, Nativeline, CatDoes |
+| Apple Ads | Bullseye - Apple Ads Manager, Monitor and Manage Search Ads (Remote Sunrise) | apps natives de gestion Apple Ads ; aucun revenu ni avis trouvé |
+| Kits presse | presskit() (dopresskit) | orienté jeux indés, toujours rien de pensé pour les apps |
+| Revenus d'indés iOS prouvés | WordPal (100 k$/mois déclaré, Adapty estime 70 k$), HabitKit (28 k$ MRR fin 2025) | tous déclaratifs ; seuls acteurs ≥10 k$/mois de ce passage avec Survicate (5 M$ ARR annoncé) et Social Champ (4,4 M$, Latka) |
+| Beta-testing, deep links/QR, push | Centercode, Flowcode, Insider One | grands acteurs entreprise, peu utiles aux indés |
+| Privacy et conformité | Termageddon, CookieYes | politiques et consentement : un indé en a besoin au lancement |
+| Paiements web-to-app | Whop (estimation Sacra non vérifiée), Aghanim (jeux mobiles) | web shops hors store |
+| Feedback et sondages in-app | Userback, Survicate | adjacent |
+| Posts, mockups | Social Champ, Artboard Studio, Pixelied | génériques |
+
+Ligne douteuse écartée : Momego et deux doublons (Indie Dev Tools, MonAi) non ajoutés.
+Lignes approfondies : miSales, MakeShots, MonAi, Indie Dev Tools (corrigé : annuaire d'outils sur Product Hunt, pas un kit presse), LinkHopp, Sprout Social, DeepL, Testimonial.to, AppDesk, AppShotter, NewSub, OpenPanel, MRR.io, Seraleev, UGCMade. Fiches écrites : bloxks, product-hunt, fastlane.
+Trous restants : kit presse d'app (toujours vide), Apple Ads (peu d'avis), revenus d'indés vérifiés indépendamment, avis réels sur les petits outils (souvent introuvables). Base à 532 acteurs, plafond de 500 dépassé : consolider plutôt qu'ajouter.

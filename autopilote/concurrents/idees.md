@@ -369,3 +369,15 @@
 - Outils Apple Ads (Adoya, PeakASA, ASAPilot) : trois entrants récents sans avis ; le créneau est ouvert mais encore sans preuve de demande.
 ### SEO
 - Simple Analytics : page Open Startup publique (34,4 k$ de MRR) ; Matomo : paliers de prix par hits sur la page tarifs. Copier : prix par volume affichés et chiffres publics comme argument de confiance.
+
+## Ajouts du passage 20 (07/12/2026)
+## apps / launch / press-kit
+- Copier : calendrier de lancement planifié et check-list pré-lancement (Product Hunt, fiche concurrents/fiches/product-hunt.md ; règle du fuseau Pacifique 12:01). Faire mieux : lancement pensé iOS (TestFlight, fiche store, captures, avis) et plusieurs annuaires, pas une seule place. Éviter : promettre un classement ou des votes (interdit sur PH).
+- Copier : comparatifs publiés sur le blog et palier gratuit puis 25 $ (Bloxks, fiches/bloxks.md). Éviter : promesse « aucun code » sans preuve et prix incohérents entre annuaires. Faire mieux : ASO suivi dans le temps, 22 langues, avis IA, que Bloxks ne mentionne pas.
+- Copier : lanes composables et sortie JSON pour CI (fastlane, fiches/fastlane.md). Idée à vérifier : export métadonnées/captures dans la structure attendue par deliver. Éviter : dépendre d'une maintenance bénévole ; garder l'API App Store Connect en secours.
+- Surveiller : générateurs natifs SwiftUI (Bitrig, Superapp, Nativeline) : ils produisent l'app mais pas l'après-build ; cible d'intégration pour le but « Shopify des apps ». Source : liste.csv.
+## clients / analytics
+- Copier : preuve par chiffres d'indés (WordPal 100 k$/mois déclaré, HabitKit 28 k$ MRR, source indiehackers.com via liste.csv) comme études de cas ; ne citer qu'avec « déclaré ».
+## settings / légal
+- Idée : politique de confidentialité et consentement générés pour l'app (Termageddon, CookieYes) : besoin au lancement, aujourd'hui absent d'Appolyn.
+
