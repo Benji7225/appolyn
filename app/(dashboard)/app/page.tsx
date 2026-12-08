@@ -387,7 +387,13 @@ export default function DashboardPage() {
       {apps.length > 0 && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           {stats.map((stat) => (
-            <StatCard key={stat.label} {...stat} loading={stat.label === 'Santé' ? (healthSettling && healthScore == null) : realData.loading} />
+            stat.label === 'Santé' ? (
+              <Link key={stat.label} href="/app/health" className="block rounded-xl hover:ring-1 hover:ring-border transition" aria-label="Voir le détail de la santé de l'app">
+                <StatCard {...stat} loading={healthSettling && healthScore == null} />
+              </Link>
+            ) : (
+              <StatCard key={stat.label} {...stat} loading={realData.loading} />
+            )
           ))}
         </div>
       )}

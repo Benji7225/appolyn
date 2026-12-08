@@ -46,3 +46,7 @@
 - clients · (fait 05/12) carte d'acquisition : couverture de source + liens de campagne App Store · redirection /go/<canal> avec comptage (migration), alerte « source inconnue élevée », doc SDK de setSource · Branch/Linkrunner/Dub · moyenne
 - notifications · (fait 06/12) opt-in par semaine/source/pays + conseils · alerte cloche « opt-in en baisse », envoi de push (clé APNs/OneSignal), opt-in par version d'app · OneSignal/Braze · moyenne
 - SEO · (fait 07/12) générateur de politique de confidentialité iOS · version française, lien depuis la carte « Prêt pour l'App Store » (Site), hébergement de la politique sur le site d'app · Termageddon/CookieYes · moyenne
+- health · (fait 08/12) page Santé + pilier Fraîcheur · Sentry/Crashlytics (stabilité), absence de score global chez les concurrents de nos fiches · fait
+- health · historique du score (courbe, table + cron, migration à écrire) · haute
+- health · pilier « avis sans réponse » via asc-proxy · moyenne
+- health · alerte cloche : version de plus de 180 jours ou score en baisse · moyenne

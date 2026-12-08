@@ -19,6 +19,7 @@
 - `press-kit` : page presse publique `/site/<slug>/press` (liée dans le pied du site et le sitemap) + dashboard : liste « Prêt pour un journaliste ? », accroche, à propos, fiche technique, mail de pitch FR/EN à copier (rien d'envoyé). Aucune clé, aucune migration.
 - `clients` : carte « D'où viennent tes utilisateurs ? » (part des utilisateurs à source connue, rappel `Appolyn.setSource`, liens de campagne App Store par canal à copier ; les installs de ces liens se lisent dans App Store Connect › Analytics, pas dans Appolyn). Aucune clé, aucune migration.
 - `notifications` : page enrichie (opt-in par semaine, source et pays, couverture de la demande, conseils, extrait Swift). Mesure seulement : aucun push envoyé. Aucune clé, aucune migration.
+- `health` : vraie page Santé de l'app (`/app/health`) : score, prochain levier, 5 piliers dont la nouvelle Fraîcheur (date de la dernière version, App Store public). Carte Santé de l'accueil cliquable. Les plantages ne sont pas mesurés (dit dans la page). Aucune clé, aucune migration.
 
 ## Clés à fournir
 Voir `CONNECTEURS-A-FOURNIR.md`.

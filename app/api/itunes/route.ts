@@ -70,6 +70,7 @@ type Normalized = {
   iconUrl: string;
   screenshotCount: number;
   url: string;
+  currentVersionReleaseDate: string | null;
 };
 
 function normalize(r: Record<string, unknown>): Normalized {
@@ -88,6 +89,7 @@ function normalize(r: Record<string, unknown>): Normalized {
     iconUrl: (r.artworkUrl100 as string) ?? (r.artworkUrl60 as string) ?? '',
     screenshotCount: screenshots + ipad,
     url: (r.trackViewUrl as string) ?? '',
+    currentVersionReleaseDate: (r.currentVersionReleaseDate as string) ?? null,
   };
 }
 
@@ -98,7 +100,6 @@ type DetailResult = Normalized & {
   description: string;
   releaseNotes: string;
   releaseDate: string | null;
-  currentVersionReleaseDate: string | null;
   fileSizeBytes: number | null;
   minimumOsVersion: string;
   contentRating: string;

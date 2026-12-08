@@ -1,3 +1,9 @@
+08/12/2026 · pilote produit · passage 21 · `health`
+- Recherche : fiches Sentry, Firebase Crashlytics, Appfigures + idees.md (Postback, AppTweak, App Radar sans score de santé global dans nos fiches) ; pas de nouvelle recherche web, sites éditeurs non relus. Détail dans `sections/health.md`.
+- Fait : vraie page `/app/health` (avant : redirection vers l'accueil, piliers jamais affichés) : score, « À faire en premier », 5 piliers avec chiffre réel, aide et lien d'action, mention honnête « plantages non mesurés » ; nouveau pilier Fraîcheur (date de la dernière version, API iTunes publique) ; poids rééquilibrés ; carte Santé de l'accueil cliquable ; entrée ⌘K. `lib/health-freshness.ts`, `lib/use-app-health.ts`, `app/api/itunes/route.ts` (champ `currentVersionReleaseDate`). Aucune migration, aucune clé.
+- Vérifié : typecheck, lint (avertissements existants seulement), build OK (variables factices) ; fonctions de fraîcheur testées à la main (dates, null, invalide). Non testé dans un navigateur ni contre Supabase réel.
+- Reste : historique du score (migration), pilier avis sans réponse, alerte cloche. Prochain passage : `onboarding`, puis `settings`, puis SEO.
+
 07/12/2026 · SEO · Apple Developer Account: Individual vs Organization, Seller Name, D-U-N-S and EU Trader Status · apple-developer-account-individual-vs-organization-seller-name-duns-and-eu-trader-status · publié (vérifié en base ; appolyn.io injoignable, proxy 403)
 06/12/2026 · SEO · App Store Phased Release: The 7-Day Rollout, How to Pause It and When to Skip It · app-store-phased-release-how-it-works-pause-and-release-to-all-users · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, proxy 403)
 

@@ -13,6 +13,7 @@ type Cmd = { label: string; href: string; group: string; icon: LucideIcon; keywo
 // Toutes les destinations de l'app, accessibles au clavier (⌘K / Ctrl+K).
 const COMMANDS: Cmd[] = [
   { label: 'Accueil', href: '/app', group: 'Pilotage', icon: LayoutGrid, keywords: 'home dashboard accueil sante health score global actions recommandees' },
+  { label: 'Santé de l\'app', href: '/app/health', group: 'Pilotage', icon: LayoutGrid, keywords: 'sante health score fraicheur mise a jour note langues lancement piliers' },
   { label: 'Analytics', href: '/app/analytics', group: 'Pilotage', icon: LineChart, keywords: 'revenus ventes abonnements analytics entonnoir retention' },
   { label: 'Utilisateurs', href: '/app/clients', group: 'Pilotage', icon: Users, keywords: 'utilisateurs users installs clients attribution sdk donnees profil' },
   { label: 'Onboarding', href: '/app/onboarding', group: 'Application', icon: Smartphone, keywords: 'onboarding entonnoir funnel ecrans decrochage drop-off parcours utilisateur' },

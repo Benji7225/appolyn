@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ASC_LOCALES } from '@/lib/aso';
 import { LAUNCH_KEYS } from '@/lib/launch-checklist';
-import { Globe, Star, Rocket, Swords, type LucideIcon } from 'lucide-react';
+import { freshnessScore, daysSince, formatAge, ratingScore } from '@/lib/health-freshness';
+import { Globe, Star, Rocket, Swords, RefreshCw, type LucideIcon } from 'lucide-react';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -15,7 +16,7 @@ export const healthVerdict = (s: number) => (s >= 80 ? 'Excellent' : s >= 60 ? '
 
 // Scores résolus par pilier, persistés par app pour un score STABLE au rechargement
 // (mêmes données → même score). 'keep' = échec transitoire, on garde la valeur connue.
-type Scores = { launch: number | null; coverage: number | null; rating: number | null; tracking: number | null };
+type Scores = { launch: number | null; coverage: number | null; rating: number | null; tracking: number | null; freshness?: number | null; facts?: Record<string, string> };
 const SKEY = (id: string) => `health:scores:${id}`;
 function loadScores(id: string): Scores | null {
   try { const r = localStorage.getItem(SKEY(id)); return r ? (JSON.parse(r) as Scores) : null; } catch { return null; }
@@ -40,6 +41,7 @@ export type Pillar = {
   score: number | null; // null = donnée pas encore disponible (honnête, exclu du calcul)
   pending?: boolean;     // true = en cours de chargement (≠ « à connecter »)
   detail: string;
+  fact?: string;         // chiffre réel derrière le score (ex. « 4,3/5 · 128 notes »)
   href: string;
   cta: string;
 };
@@ -52,23 +54,25 @@ export function useAppHealth(appId: string, ascAppId: string) {
   const [pillars, setPillars] = useState<Pillar[] | null>(null);
 
   const makePillars = useCallback((s: Scores, pending: Set<string>): Pillar[] => [
-    { key: 'launch', label: 'Préparation au lancement', icon: Rocket, weight: 25, score: s.launch, pending: pending.has('launch'), detail: 'Avance ta checklist guidée de lancement.', href: '/app/launch', cta: 'Ouvrir la checklist' },
-    { key: 'coverage', label: 'Couverture des langues', icon: Globe, weight: 25, score: s.coverage, pending: pending.has('coverage'), detail: ascAppId ? 'Ajoute des langues pour toucher plus de marchés.' : 'Connecte App Store Connect pour mesurer.', href: '/app/localization', cta: 'Voir la couverture' },
-    { key: 'reputation', label: 'Réputation (note)', icon: Star, weight: 30, score: s.rating, pending: pending.has('reputation'), detail: ascAppId ? 'Réponds aux avis pour soigner ta note.' : 'Connecte App Store Connect pour mesurer.', href: '/app/reviews', cta: 'Gérer les avis' },
-    { key: 'tracking', label: 'Suivi & veille', icon: Swords, weight: 20, score: s.tracking, pending: pending.has('tracking'), detail: 'Suis des mots-clés et des concurrents pour piloter ton ASO.', href: '/app/competitors', cta: 'Ajouter des concurrents' },
+    { key: 'launch', label: 'Préparation au lancement', icon: Rocket, weight: 20, score: s.launch, pending: pending.has('launch'), fact: s.facts?.launch, detail: 'Avance ta checklist guidée de lancement.', href: '/app/launch', cta: 'Ouvrir la checklist' },
+    { key: 'coverage', label: 'Couverture des langues', icon: Globe, weight: 20, score: s.coverage, pending: pending.has('coverage'), fact: s.facts?.coverage, detail: ascAppId ? 'Ajoute des langues pour toucher plus de marchés.' : 'Connecte App Store Connect pour mesurer.', href: '/app/localization', cta: 'Voir la couverture' },
+    { key: 'reputation', label: 'Réputation (note)', icon: Star, weight: 25, score: s.rating, pending: pending.has('reputation'), fact: s.facts?.reputation, detail: ascAppId ? 'Réponds aux avis pour soigner ta note.' : 'Connecte App Store Connect pour mesurer.', href: '/app/reviews', cta: 'Gérer les avis' },
+    { key: 'tracking', label: 'Suivi & veille', icon: Swords, weight: 15, score: s.tracking, pending: pending.has('tracking'), fact: s.facts?.tracking, detail: 'Suis des mots-clés et des concurrents pour piloter ton ASO.', href: '/app/competitors', cta: 'Ajouter des concurrents' },
+    { key: 'freshness', label: 'Fraîcheur (dernière mise à jour)', icon: RefreshCw, weight: 20, score: s.freshness ?? null, pending: pending.has('freshness'), fact: s.facts?.freshness, detail: ascAppId ? 'Sors une mise à jour régulière : les utilisateurs et l\'équipe de review y voient une app vivante.' : 'Connecte App Store Connect pour mesurer.', href: '/app/apps', cta: 'Préparer une mise à jour' },
   ], [ascAppId]);
 
   const compute = useCallback(async () => {
     if (!appId) { setPillars(null); return; }
 
     const persisted = loadScores(appId);
-    const scores: Scores = persisted ?? { launch: null, coverage: null, rating: null, tracking: null };
+    const scores: Scores = { launch: null, coverage: null, rating: null, tracking: null, freshness: null, ...persisted, facts: { ...(persisted?.facts ?? {}) } };
     const inScope = !!ascAppId;
     const pending = new Set<string>();
     if (scores.launch == null) pending.add('launch');
     if (inScope && scores.coverage == null) pending.add('coverage');
     if (inScope && scores.rating == null) pending.add('reputation');
     if (scores.tracking == null) pending.add('tracking');
+    if (inScope && scores.freshness == null) pending.add('freshness');
     setPillars(makePillars(scores, pending));
 
     const { data: { session } } = await supabase.auth.getSession();
@@ -76,50 +80,63 @@ export function useAppHealth(appId: string, ascAppId: string) {
 
     // 'keep' = échec transitoire → on conserve la dernière valeur connue (pas d'exclusion
     // surprise qui ferait varier le score). null = vraiment pas de donnée (déterministe).
-    const resolve = (key: string, field: keyof Scores, value: number | null | 'keep') => {
-      if (value !== 'keep') scores[field] = value;
+    const resolve = (key: string, field: 'launch' | 'coverage' | 'rating' | 'tracking' | 'freshness', value: number | null | 'keep', fact?: string) => {
+      if (value !== 'keep') { scores[field] = value; if (fact) scores.facts![key] = fact; else delete scores.facts![key]; }
       pending.delete(key);
       setPillars(makePillars(scores, pending));
     };
 
-    const launchP: PromiseLike<number | null | 'keep'> = supabase
-      .from('launch_checklist').select('id', { count: 'exact', head: true }).eq('app_id', appId).eq('done', true)
-      .then((r: { count: number | null }) => Math.round(((r.count ?? 0) / LAUNCH_KEYS.length) * 100));
+    type R = { v: number | null | 'keep'; fact?: string };
+    const fr = (n: number) => n.toLocaleString('fr-FR');
 
-    const coverageP: Promise<number | null | 'keep'> = (async () => {
-      if (!inScope) return null;
+    const launchP: PromiseLike<R> = supabase
+      .from('launch_checklist').select('id', { count: 'exact', head: true }).eq('app_id', appId).eq('done', true)
+      .then((r: { count: number | null }) => {
+        const n = Math.min(r.count ?? 0, LAUNCH_KEYS.length);
+        return { v: Math.round((n / LAUNCH_KEYS.length) * 100), fact: `${n} étape${n > 1 ? 's' : ''} sur ${LAUNCH_KEYS.length}` };
+      });
+
+    const coverageP: Promise<R> = (async () => {
+      if (!inScope) return { v: null };
       const r = await fetchRetry(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-localizations`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ appId: ascAppId }),
       });
-      if (!r) return 'keep';
+      if (!r) return { v: 'keep' };
       try {
         const j = await r.json() as { localizations?: { locale: string }[]; error?: string };
-        if (j.error || !j.localizations) return 'keep';
+        if (j.error || !j.localizations) return { v: 'keep' };
         const covered = new Set(j.localizations.map((l) => l.locale));
         const n = ASC_LOCALES.filter((l) => covered.has(l.code)).length;
-        return Math.round((n / ASC_LOCALES.length) * 100);
-      } catch { return 'keep'; }
+        return { v: Math.round((n / ASC_LOCALES.length) * 100), fact: `${n} langue${n > 1 ? 's' : ''} sur ${ASC_LOCALES.length}` };
+      } catch { return { v: 'keep' }; }
     })();
 
-    const ratingP: Promise<number | null | 'keep'> = (async () => {
-      if (!inScope) return null;
+    // UN SEUL appel iTunes Lookup (données publiques) pour la note ET la fraîcheur.
+    const lookupP: Promise<{ rating: R; freshness: R }> = (async () => {
+      if (!inScope) return { rating: { v: null }, freshness: { v: null } };
       const r = await fetchRetry(`/api/itunes?action=lookup&id=${encodeURIComponent(ascAppId)}&country=us`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (!r) return 'keep';
+      if (!r) return { rating: { v: 'keep' }, freshness: { v: 'keep' } };
       try {
-        const j = await r.json() as { result?: { averageRating: number | null } | null; error?: string };
-        if (!('result' in j)) return 'keep';
-        if (!j.result) return null; // app pas (encore) publique / introuvable = déterministe
-        const rating = j.result.averageRating;
-        if (rating == null) return null; // publique mais pas encore de note
-        return Math.round((rating / 5) * 100);
-      } catch { return 'keep'; }
+        const j = await r.json() as { result?: { averageRating: number | null; ratingCount: number | null; version?: string; currentVersionReleaseDate?: string | null } | null; error?: string };
+        if (!('result' in j)) return { rating: { v: 'keep' }, freshness: { v: 'keep' } };
+        if (!j.result) return { rating: { v: null }, freshness: { v: null } }; // pas (encore) publique / introuvable = déterministe
+        const avg = j.result.averageRating;
+        const rating: R = avg == null
+          ? { v: null }
+          : { v: ratingScore(avg), fact: `${avg.toFixed(1).replace('.', ',')}/5${j.result.ratingCount != null ? ` · ${fr(j.result.ratingCount)} notes (États-Unis)` : ''}` };
+        const days = daysSince(j.result.currentVersionReleaseDate);
+        const freshness: R = days == null
+          ? { v: null }
+          : { v: freshnessScore(days), fact: `${j.result.version ? `Version ${j.result.version}, sortie ` : 'Sortie '}${formatAge(days)}` };
+        return { rating, freshness };
+      } catch { return { rating: { v: 'keep' }, freshness: { v: 'keep' } }; }
     })();
 
-    const trackingP: Promise<number | null | 'keep'> = (async () => {
+    const trackingP: Promise<R> = (async () => {
       // Suivi PAR APP (concurrents + mots-clés de CETTE app, pas toutes confondues).
       const [comp, kw] = await Promise.all([
         supabase.from('competitors').select('id', { count: 'exact', head: true }).eq('app_id', appId),
@@ -127,15 +144,15 @@ export function useAppHealth(appId: string, ascAppId: string) {
       ]);
       const c = comp.count ?? 0;
       const k = kw.count ?? 0;
-      return Math.min(100, (c > 0 ? 50 : 0) + Math.min(50, k * 10));
+      return { v: Math.min(100, (c > 0 ? 50 : 0) + Math.min(50, k * 10)), fact: `${c} concurrent${c > 1 ? 's' : ''} · ${k} mot${k > 1 ? 's' : ''}-clé${k > 1 ? 's' : ''} suivi${k > 1 ? 's' : ''}` };
     })();
 
-    launchP.then((v) => resolve('launch', 'launch', v));
-    coverageP.then((v) => resolve('coverage', 'coverage', v));
-    ratingP.then((v) => resolve('reputation', 'rating', v));
-    trackingP.then((v) => resolve('tracking', 'tracking', v));
+    launchP.then((x) => resolve('launch', 'launch', x.v, x.fact));
+    coverageP.then((x) => resolve('coverage', 'coverage', x.v, x.fact));
+    lookupP.then((x) => { resolve('reputation', 'rating', x.rating.v, x.rating.fact); resolve('freshness', 'freshness', x.freshness.v, x.freshness.fact); });
+    trackingP.then((x) => resolve('tracking', 'tracking', x.v, x.fact));
 
-    await Promise.all([launchP, coverageP, ratingP, trackingP]);
+    await Promise.all([launchP, coverageP, lookupP, trackingP]);
     saveScores(appId, scores);
   }, [appId, ascAppId, makePillars]);
 
