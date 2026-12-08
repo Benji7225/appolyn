@@ -1,4 +1,4 @@
-# Carte du marché (mise à jour 07/12/2026, passage 20 : 532 acteurs, voir liste.csv)
+# Carte du marché (mise à jour 08/12/2026, passage 21 : 553 acteurs, voir liste.csv)
 
 Cible à terme : 300 à 500 acteurs. Sources : WebSearch, G2, Capterra, comparatifs (les sites éditeurs sont presque tous bloqués, voir JOURNAL.md). Les prix et revenus tiers divergent souvent : voir la ligne de chaque acteur.
 
@@ -308,3 +308,12 @@ Trous restants : Apple Ads (outils trop récents pour avoir des avis), générat
 Ligne douteuse écartée : Momego et deux doublons (Indie Dev Tools, MonAi) non ajoutés.
 Lignes approfondies : miSales, MakeShots, MonAi, Indie Dev Tools (corrigé : annuaire d'outils sur Product Hunt, pas un kit presse), LinkHopp, Sprout Social, DeepL, Testimonial.to, AppDesk, AppShotter, NewSub, OpenPanel, MRR.io, Seraleev, UGCMade. Fiches écrites : bloxks, product-hunt, fastlane.
 Trous restants : kit presse d'app (toujours vide), Apple Ads (peu d'avis), revenus d'indés vérifiés indépendamment, avis réels sur les petits outils (souvent introuvables). Base à 532 acteurs, plafond de 500 dépassé : consolider plutôt qu'ajouter.
+
+## Ajouts du passage 21 (08/12/2026) : 21 acteurs, total 553, 15 lignes approfondies
+- Apple Ads (trou comblé en partie) : AdsKitty, AdsBuddy, Campaign Manager for App Ads, App Ads Manager : petits outils, apps iOS ou PH ; prix et avis quasi introuvables. Aucun leader indé identifié : place à prendre pour une vue Apple Ads native liée aux revenus.
+- Presse : Featured.com (suite de HARO, fermé le 09/12/2024 selon une seule source) et Cision (entreprise, sans prix public). Aucun kit presse d'app dédié trouvé.
+- Revenus d'indés iOS (déclaratifs, non vérifiés) : Cardstock, Momego, Connor Burd : à ne pas citer comme faits.
+- Générateurs iOS natifs : Dactyl, Sketchflow.ai (prix contradictoires, domaines à confirmer).
+- Paiements web-to-app : Fungies.io (5 % + 0,50 $ ou 0 % + 0,50 $ selon la page). Fiches profondes : Stripe (Managed Payments, ~7,1 % + 0,30 $ calcul Appolyn), Paddle (5 % + 0,50 $), Dub.
+- Deep links : Detour, WarpLink, Dub. Posts : Tailwind, SocialBu. Analytics : Microsoft Clarity mobile, Umami (web). No-code : SAP Build Apps, Swiftspeed. Push : Optimove. Beta : BetaCircle.
+- Trous restants : aucun nouvel acteur avec preuve ≥10 k$/mois ; générateurs IA mobile-first indés ; liste à consolider (plafond 500 dépassé).

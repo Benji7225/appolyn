@@ -34,6 +34,9 @@
 
 > Une entrée par passage, la plus récente en haut. Format : date · section · fait · vérifié · reste.
 
+08/12/2026 · veille · passage 21 · 15 lignes approfondies (AppNative, HeyGen, viral.app, Smartcat, Agorapulse, Buildstash, ASO Studio, AppBoom, Tapcart, ReviewPilot, Gravitec, GoodBarber, AppX, Webflow, Greta ; aucune n'était « à approfondir », les plus maigres prises) ; 21 acteurs ajoutés (total 553, CSV 13 colonnes validé ; Connor Burd écarté comme doublon ; plafond de 500 dépassé, à consolider) ; 3 fiches écrites (stripe 124 lignes, paddle 94, dub 145 ; aucune fiche de plus de 60 jours) ; categories.md et idees.md mis à jour. Domaines bloqués (ENOTFOUND) : asostudio.app, dub.co, paddle.com, stripe.com, fungies.io, superapp.dev, trustmrr.com, stealwhatworks.com ; tout vient d'extraits WebSearch. Points douteux : prix divergents (viral.app, Smartcat, Buildstash, Tapcart, Gravitec, GoodBarber, Greta, Fungies.io, Detour, Stripe Managed Payments, Dub) ; domaines non confirmés (Dactyl, Sketchflow, Tailwind, SocialBu, Umami, WarpLink, SAP Build Apps, BetaCircle) ; revenus d'indés (Cardstock, Momego) déclaratifs ; aucun nouvel acteur ≥10 k$/mois prouvé ; sous-agents utilisés, faits non relus un par un. Reste : consolidation sous 500, générateurs IA mobile-first, revenus d'indés vérifiés.
+
+
 07/12/2026 · pilote produit · passage 20 · SEO technique et outils gratuits
 - Recherche : fiches et idees.md du dépôt (Termageddon, CookieYes, AppLaunchFlow, AppDrift) ; pas de nouvelle recherche web. Détail dans `sections/seo-outils.md`.
 - Fait : outil gratuit `/tools/app-store-privacy-policy-generator` (cases à cocher → politique copiable + catégories « App Privacy » à déclarer dans App Store Connect), `lib/privacy-policy.ts`, FAQ + JSON-LD, sitemap, index /tools, llms.txt ; lien « Compare it with another app » depuis l'audit. Aucune migration, aucune clé.

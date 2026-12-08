@@ -381,3 +381,19 @@
 ## settings / légal
 - Idée : politique de confidentialité et consentement générés pour l'app (Termageddon, CookieYes) : besoin au lancement, aujourd'hui absent d'Appolyn.
 
+
+## Ajouts du passage 21 (08/12/2026)
+### paywalls / finance
+- Copier Stripe : page d'état des frais tout compris (Billing 0,7 %, Tax 0,5 %, Managed Payments +3,5 % à confirmer par pays) ; Appolyn peut afficher le coût réel d'un achat web vs App Store dans `finance` (calcul à marquer comme estimation). Source : fiches/stripe.md (docs.stripe.com).
+- Éviter : gels de fonds et réserves, reproche récurrent à Stripe (BBB, Indie Hackers) et frais annexes opaques chez Paddle (fiches/paddle.md).
+### clients (deep links, attribution)
+- Dub : liens courts + attribution + programme partenaires en open source (AGPLv3), G2 4,9/5 ; idée : pistes de parrainage pour apps et liens `/go/<canal>` comptés. Faire mieux : SDK iOS natif sans plan Business (chez Dub, pages contradictoires Pro/Business). Source : fiches/dub.md.
+- Detour et WarpLink : deep links légers pour apps ; à surveiller, pas d'avis.
+### keywords / competitors
+- Apple Ads : AdsKitty (gratuit jusqu'à 10 000 $ de dépense, à revérifier) montre l'appétit pour un outil gratuit à seuil ; Appolyn peut relier dépense Apple Ads et revenus d'abonnement.
+### launch / press-kit
+- Featured.com et Cision : pitch aux journalistes ; faire mieux : kit presse d'app généré depuis la fiche, sans abonnement presse.
+### content-ideas
+- Tailwind (Pinterest/Instagram) et SocialBu : planification visuelle ; éviter de s'y mesurer, rester sur cross-post pour indés.
+### Stratégie
+- Plafond de 500 atteint : consolider ; privilégier la profondeur (fiches) et les preuves de revenus.
