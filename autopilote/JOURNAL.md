@@ -1,3 +1,4 @@
+09/12/2026 · SEO · App Store Expedited Review: How to Request It, When Apple Says Yes and What to Do While You Wait · app-store-expedited-review-request-how-to-ask-and-when-apple-says-yes · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, code 000)
 09/12/2026 · pilote produit · passage 22 · `onboarding`
 - Recherche : WebSearch (docs Mixpanel, article PostHog sur les décrochages d'onboarding) + fiches Mixpanel, Amplitude, PostHog, Adapty, RevenueCat, Superwall. Détail dans `sections/onboarding.md`.
 - Fait : entonnoir classé dans l'ordre réel du parcours (rang médian) au lieu de la popularité ; écrans facultatifs signalés ; filtre de période 7/30/90 j/Tout ; export CSV ; avertissement de lecture tronquée ; état vide adapté. `lib/onboarding-funnel.ts` (pur), `app/(dashboard)/app/onboarding/page.tsx`. Aucune migration, aucune clé.
