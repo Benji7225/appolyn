@@ -1,3 +1,9 @@
+09/12/2026 · pilote produit · passage 22 · `onboarding`
+- Recherche : WebSearch (docs Mixpanel, article PostHog sur les décrochages d'onboarding) + fiches Mixpanel, Amplitude, PostHog, Adapty, RevenueCat, Superwall. Détail dans `sections/onboarding.md`.
+- Fait : entonnoir classé dans l'ordre réel du parcours (rang médian) au lieu de la popularité ; écrans facultatifs signalés ; filtre de période 7/30/90 j/Tout ; export CSV ; avertissement de lecture tronquée ; état vide adapté. `lib/onboarding-funnel.ts` (pur), `app/(dashboard)/app/onboarding/page.tsx`. Aucune migration, aucune clé.
+- Vérifié : typecheck, lint, build OK (variables factices) ; fonction de calcul testée à la main (3 utilisateurs). Non testé dans un navigateur ni contre Supabase réel.
+- Reste : segmentation version/pays, lien vers paywalls, calcul serveur. Prochain passage : `settings` (connexions), puis SEO.
+
 08/12/2026 · SEO · App Store Export Compliance: How to Fix 'Missing Compliance' and Set ITSAppUsesNonExemptEncryption · app-store-export-compliance-itsappusesnonexemptencryption-missing-compliance-fix · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, proxy 403 ; mention Expo non sourcée)
 08/12/2026 · pilote produit · passage 21 · `health`
 - Recherche : fiches Sentry, Firebase Crashlytics, Appfigures + idees.md (Postback, AppTweak, App Radar sans score de santé global dans nos fiches) ; pas de nouvelle recherche web, sites éditeurs non relus. Détail dans `sections/health.md`.

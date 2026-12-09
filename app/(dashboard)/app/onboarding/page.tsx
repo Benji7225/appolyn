@@ -4,13 +4,17 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useDashboard } from '@/lib/app-context';
 import { PageHeader, EmptyState } from '@/components/dashboard/shell';
-import { Workflow, Smartphone, TrendingDown, Sparkles, Copy, Check } from 'lucide-react';
+import { Workflow, Smartphone, TrendingDown, Sparkles, Copy, Check, Download } from 'lucide-react';
 import { funnelStepColor } from '@/lib/funnel';
+import { computeOnboardingFunnel, funnelToCsv, type FunnelStep } from '@/lib/onboarding-funnel';
 
 // New tables aren't in the generated DB types yet; access them untyped.
 const db = supabase as unknown as { from: (t: string) => any };
 
-type Step = { name: string; reached: number; pct: number; dropFromPrev: number };
+type Step = FunnelStep;
+const EVENT_LIMIT = 8000;
+const CLIENT_LIMIT = 2000;
+const PERIODS = [{ k: 7, label: '7 j' }, { k: 30, label: '30 j' }, { k: 90, label: '90 j' }, { k: 0, label: 'Tout' }];
 
 // Entonnoir d'onboarding : où tes utilisateurs décrochent. 100% réel, lit les
 // events SDK `screen_view` (marque tes écrans avec Appolyn.screen / .appolynScreen).
@@ -25,6 +29,8 @@ export default function OnboardingPage() {
   const [advLoading, setAdvLoading] = useState(false);
   const [advError, setAdvError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [days, setDays] = useState(30);
+  const [truncated, setTruncated] = useState(false);
 
   // Conseil IA : on envoie l'entonnoir RÉEL à /api/advise-funnel et on reçoit un
   // diagnostic + des leviers + un prompt prêt à coller pour l'IA du dev. On ne
@@ -51,31 +57,27 @@ export default function OnboardingPage() {
     (async () => {
       if (!selectedApp?.id) { setSteps(null); return; }
       setSteps(null);
-      const { data: clients } = await db.from('sdk_clients').select('id').eq('app_id', selectedApp.id).limit(2000);
+      const { data: clients } = await db.from('sdk_clients').select('id').eq('app_id', selectedApp.id).limit(CLIENT_LIMIT);
       const ids = ((clients ?? []) as { id: string }[]).map((c) => c.id);
       if (ids.length === 0) { if (!cancelled) { setSteps([]); setTotalUsers(0); } return; }
-      const { data: events } = await db.from('sdk_events').select('client_id, properties')
-        .eq('event', 'screen_view').in('client_id', ids).order('created_at', { ascending: true }).limit(8000);
-      const rows = (events ?? []) as { client_id: string; properties: Record<string, unknown> | null }[];
-      const seen: Record<string, Set<string>> = {};
-      for (const e of rows) {
-        const name = String(e.properties?.name ?? '').trim();
-        if (!name) continue;
-        (seen[e.client_id] ??= new Set()).add(name);
-      }
-      const count: Record<string, number> = {};
-      for (const cid of Object.keys(seen)) seen[cid].forEach((s) => { count[s] = (count[s] ?? 0) + 1; });
-      const ordered = Object.keys(count).sort((a, b) => count[b] - count[a]);
-      const base = ordered.length ? count[ordered[0]] : 0;
-      const out: Step[] = ordered.map((name, i) => {
-        const reached = count[name];
-        const prev = i === 0 ? reached : count[ordered[i - 1]];
-        return { name, reached, pct: base ? Math.round((reached / base) * 100) : 0, dropFromPrev: prev ? Math.round((1 - reached / prev) * 100) : 0 };
-      });
-      if (!cancelled) { setSteps(out); setTotalUsers(Object.keys(seen).length); }
+      let q = db.from('sdk_events').select('client_id, created_at, properties')
+        .eq('event', 'screen_view').in('client_id', ids).order('created_at', { ascending: true }).limit(EVENT_LIMIT);
+      if (days > 0) q = q.gte('created_at', new Date(Date.now() - days * 86400000).toISOString());
+      const { data: events } = await q;
+      const rows = (events ?? []) as { client_id: string; created_at: string; properties: Record<string, unknown> | null }[];
+      const res = computeOnboardingFunnel(rows.map((e) => ({ clientId: e.client_id, at: e.created_at, name: String(e.properties?.name ?? '') })));
+      if (!cancelled) { setSteps(res.steps); setTotalUsers(res.users); setTruncated(rows.length >= EVENT_LIMIT || ids.length >= CLIENT_LIMIT); }
     })();
     return () => { cancelled = true; };
-  }, [selectedApp?.id]);
+  }, [selectedApp?.id, days]);
+
+  const exportCsv = () => {
+    if (!steps?.length) return;
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + funnelToCsv(steps)], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = `onboarding-${selectedApp?.name ?? 'app'}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  };
 
   if (!selectedApp) {
     return (
@@ -98,12 +100,27 @@ export default function OnboardingPage() {
         description="L'entonnoir de ton onboarding, calculé sur tes vrais utilisateurs (SDK). Repère l'écran où ça décroche pour le corriger."
       />
 
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+        <div className="inline-flex rounded-lg border border-border/40 p-0.5" role="group" aria-label="Période">
+          {PERIODS.map((p) => (
+            <button key={p.k} onClick={() => setDays(p.k)} aria-pressed={days === p.k}
+              className={`px-3 h-8 text-xs rounded-md transition-colors ${days === p.k ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground'}`}>{p.label}</button>
+          ))}
+        </div>
+        {steps && steps.length > 0 && (
+          <button onClick={exportCsv} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground h-8 px-2">
+            <Download className="h-3.5 w-3.5" /> Exporter en CSV
+          </button>
+        )}
+      </div>
+
       {steps === null ? (
         <div className="rounded-xl border border-border/40 bg-card p-10 text-center text-sm text-muted-foreground">Chargement de l&apos;entonnoir…</div>
       ) : steps.length === 0 ? (
         <div className="rounded-xl border border-border/40 bg-card p-10 text-center">
           <div className="w-12 h-12 rounded-2xl border border-border/40 flex items-center justify-center mx-auto mb-3"><Workflow className="h-5 w-5 text-muted-foreground" /></div>
-          <h3 className="text-sm font-medium mb-1">Ton parcours d&apos;onboarding apparaîtra ici</h3>
+          <h3 className="text-sm font-medium mb-1">{days > 0 ? `Aucun écran suivi sur les ${days} derniers jours` : 'Ton parcours d\u2019onboarding apparaîtra ici'}</h3>
+          {days > 0 && <p className="text-xs text-muted-foreground mb-2">Essaie « Tout » si ton app est récente, ou vérifie que le SDK envoie bien tes écrans.</p>}
           <p className="text-sm text-muted-foreground max-w-md mx-auto">Une fois le SDK Appolyn branché dans ton app, on te montre à quel écran tes utilisateurs décrochent pendant l&apos;onboarding. Rien à régler ici : donne le SDK à ton IA, elle s&apos;occupe du reste et Appolyn calcule l&apos;ordre et le décrochage tout seul.</p>
         </div>
       ) : (
@@ -148,27 +165,30 @@ export default function OnboardingPage() {
             )}
           </div>
           <p className="text-xs text-muted-foreground mb-3">{totalUsers.toLocaleString('fr-FR')} utilisateur(s) avec au moins un écran suivi.</p>
+          {truncated && <p className="text-xs text-amber-600 mb-3">Beaucoup de données : seuls les {EVENT_LIMIT.toLocaleString('fr-FR')} premiers événements de la période (et {CLIENT_LIMIT.toLocaleString('fr-FR')} utilisateurs au plus) sont lus. Réduis la période pour un calcul complet.</p>}
           {/* Meme langage visuel que l'entonnoir de la page Analytics : barres
               pleine largeur qui retrecissent, degrade bleu -> violet le long des
               marches, et la PERTE lisible entre deux ecrans. La perte est
               l'information utile ; l'effectif seul ne dit pas ou ca fuit. */}
           <div>
             {steps.map((s, i) => {
-              const lost = i > 0 ? steps[i - 1].reached - s.reached : 0;
+              const lost = s.lost;
               const color = funnelStepColor(i, steps.length);
               return (
                 <div key={s.name}>
                   {i > 0 && (
                     <div className="flex items-center gap-2 pl-3 py-1">
                       <span className="text-muted-foreground/40 text-[11px] leading-none">↓</span>
-                      {s.dropFromPrev > 0 ? (
+                      {s.optional ? (
+                        <span className="text-[11px] text-muted-foreground/70" title="Plus d'utilisateurs ici qu'à l'écran d'avant : écran contourné en amont ou facultatif">écran facultatif ou contourné</span>
+                      ) : s.dropFromPrev > 0 ? (
                         <span
                           className="text-[11px] tabular-nums text-rose-500 inline-flex items-center gap-1"
                           title={`${lost.toLocaleString('fr-FR')} utilisateur(s) quittent entre « ${steps[i - 1].name} » et « ${s.name} »`}
                         >
                           <TrendingDown className="h-3 w-3" />
                           -{s.dropFromPrev} %
-                          <span className="text-muted-foreground/70">{lost.toLocaleString('fr-FR')} perdus</span>
+                          <span className="text-muted-foreground/70">{s.lost.toLocaleString('fr-FR')} perdus</span>
                         </span>
                       ) : (
                         <span className="text-[11px] text-muted-foreground/50">aucune perte</span>
@@ -207,7 +227,7 @@ export default function OnboardingPage() {
               </div>
             )}
           </div>
-          <p className="text-[11px] text-muted-foreground mt-3">Écrans ordonnés par portée (du plus atteint au moins atteint). Le % est relatif au 1er écran (= 100%).</p>
+          <p className="text-[11px] text-muted-foreground mt-3">Écrans dans l&apos;ordre réel du parcours (rang médian de la première vue). Le % est relatif à l&apos;écran le plus vu (= 100 %).</p>
         </>
       )}
     </div>

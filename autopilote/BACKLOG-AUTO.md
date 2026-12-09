@@ -50,3 +50,4 @@
 - health · historique du score (courbe, table + cron, migration à écrire) · haute
 - health · pilier « avis sans réponse » via asc-proxy · moyenne
 - health · alerte cloche : version de plus de 180 jours ou score en baisse · moyenne
+- onboarding · (fait 09/12) ordre réel, période, CSV · segmentation par version/pays, utilisateurs perdus cliquables, calcul serveur au-delà de 8 000 événements, vérificateur de suivi des écrans · Mixpanel/PostHog · moyenne
