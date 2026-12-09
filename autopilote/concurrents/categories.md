@@ -317,3 +317,14 @@ Trous restants : kit presse d'app (toujours vide), Apple Ads (peu d'avis), reven
 - Paiements web-to-app : Fungies.io (5 % + 0,50 $ ou 0 % + 0,50 $ selon la page). Fiches profondes : Stripe (Managed Payments, ~7,1 % + 0,30 $ calcul Appolyn), Paddle (5 % + 0,50 $), Dub.
 - Deep links : Detour, WarpLink, Dub. Posts : Tailwind, SocialBu. Analytics : Microsoft Clarity mobile, Umami (web). No-code : SAP Build Apps, Swiftspeed. Push : Optimove. Beta : BetaCircle.
 - Trous restants : aucun nouvel acteur avec preuve ≥10 k$/mois ; générateurs IA mobile-first indés ; liste à consolider (plafond 500 dépassé).
+
+
+## Ajouts du passage 22 (09/12/2026) : 21 acteurs, total 574, 15 lignes approfondies, fiches Gummicube, Kochava, Carrd
+- Apple Ads / Search Ads (catégorie encore mince) : AppStance (optimisation IA, grille tiers Free/19 $), Catchbase (Phiture, 499 ou 1 500 €/mois selon la source), SearchAds.com (MobileAction, plan gratuit ; propriété contestée avec AppTweak), Webtonic (agence, SEO programmatique par ville). Aucun revenu prouvé.
+- Veille d'apps pour indés : Appark, GapQuery (positionné agents IA / MCP, dès 49 $), GetAppNiche (39 $/mois ou 299 $ à vie, outils gratuits d'acquisition).
+- No-code mobile : Andromo, AppsGeyser (modèles par type d'app), AppMaster. Trou : toujours aucun générateur IA mobile-first indé avec preuve de revenu.
+- Lancement : KickoffLabs, GetWaitlist (plus de gratuit depuis juin 2025), Viral Loops (waitlists virales), Open-Launch (annuaire open source MIT). Kit presse d'app : toujours aucun acteur dédié.
+- Distribution de builds et OTA : Ionic Appflow (fin de vente annoncée par des concurrents, à vérifier), AppsOnAir, Loadly.io, Zunoy AppShare. Push : Notifee (maintenance incertaine). Avis : PlayReply, ReplyToAppReviews (quasi sans données).
+- Écarté : Similarweb App Intelligence (ex-42matters) = doublon de la ligne Similarweb.
+- Lignes approfondies : AdsBuddy, Slopes, Apptally, App Store Operator, App Ads Manager, Hotpot.ai, Adoya, SocialBu, Screenhance, TestMu AI, AppMockup Generator, Vink, OpeninApp, Affise MMP, Campaign Manager for App Ads.
+- Trous : revenus prouvés d'indés (aucun ajout ≥10 k$/mois), kit presse d'app, avis réels sur les petits outils ; liste au-dessus du plafond de 500, à consolider.

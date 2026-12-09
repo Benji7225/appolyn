@@ -397,3 +397,20 @@
 - Tailwind (Pinterest/Instagram) et SocialBu : planification visuelle ; éviter de s'y mesurer, rester sur cross-post pour indés.
 ### Stratégie
 - Plafond de 500 atteint : consolider ; privilégier la profondeur (fiches) et les preuves de revenus.
+
+
+## Ajouts du passage 22 (09/12/2026)
+### keywords / competitors
+- Copier : GapQuery se vend aux agents IA (MCP, Claude Code) : exposer les données d'Appolyn par MCP. Source : GapQuery, liste.csv.
+- Copier : outils publics gratuits comme porte d'entrée (GetAppNiche : mots-clés et vérificateur de revenus ; SearchAds.com : plan Apple Ads gratuit). Éviter : grille de prix introuvable (Catchbase 499 € ou 1 500 € selon la source).
+- Faire mieux : relier dépense Apple Ads et revenu d'abonnement (AppStance, Catchbase les optimisent côté pub seulement).
+### launch / press-kit
+- Copier : annuaire de lancement open source indexable (Open-Launch, MIT) ; waitlist virale (Viral Loops, KickoffLabs). Éviter : couper le gratuit du jour au lendemain (GetWaitlist, juin 2025).
+- Trou toujours ouvert : kit presse d'app généré depuis la fiche.
+### site
+- Copier : pages par gabarit d'app (AppsGeyser) et SEO programmatique par ville (Webtonic) : pages /for/<type d'app> pour le site public d'app. Voir aussi la fiche Carrd (pages simples à bas prix).
+### clients / health
+- Fiche Kochava : attribution gratuite d'entrée (Free App Analytics) et risque réglementaire de confidentialité à éviter. Fiche Gummicube : ASO en service géré sans prix public ; faire mieux avec des prix affichés.
+- Ionic Appflow : leçon d'un produit arrêté, les concurrents (Capawesome, Capgo) captent ses clients par des pages /alternatives ; prévoir export des données et pages de migration.
+### reviews
+- PlayReply, ReplyToAppReviews : réponses IA aux avis sans données publiques ; le créneau est encombré de petits outils, différencier par le contexte (ventes, version).
