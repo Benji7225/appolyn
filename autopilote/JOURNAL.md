@@ -1,3 +1,4 @@
+10/12/2026 · SEO · App Store Age Rating Questionnaire: The New Shared Location and Dating Questions (Deadline January 12, 2027) · app-store-age-rating-questionnaire-shared-location-dating-deadline-january-2027 · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, proxy 403)
 10/12/2026 · pilote produit · passage 23 · `settings` (connexion App Store Connect)
 - Recherche : WebSearch (guides tiers sur la clé API Apple, docs Qonversion) ; sources notées dans `sections/settings.md`, docs Apple et concurrents directs non relus.
 - Fait : pas à pas, contrôles de format en direct, Key ID pré-rempli depuis `AuthKey_XXXXXXXXXX.p8`, diagnostics FR (401/403/429/5xx/aucune app visible), badge « clé enregistrée ». `lib/asc-credentials.ts`, `app/(dashboard)/app/settings/app-store-connect/page.tsx`, `supabase/functions/asc-proxy/index.ts` (champ `appCount`, à redéployer). Aucune migration, aucune clé.
