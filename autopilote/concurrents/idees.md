@@ -414,3 +414,18 @@
 - Ionic Appflow : leçon d'un produit arrêté, les concurrents (Capawesome, Capgo) captent ses clients par des pages /alternatives ; prévoir export des données et pages de migration.
 ### reviews
 - PlayReply, ReplyToAppReviews : réponses IA aux avis sans données publiques ; le créneau est encombré de petits outils, différencier par le contexte (ventes, version).
+
+## Passage 23 (10/12/2026)
+### keywords
+- Copier : ASOMobile, 16 outils gratuits sans compte, un article par outil, plan « Indie » dédié (fiche asomobile.md). Éviter : son outil de réponse aux avis jugé « un cauchemar » et l'intégration Google Play fragile (avis G2/Trustpilot dans la fiche).
+### localization
+- Phrase : aucun connecteur App Store Connect trouvé (fiche phrase.md) : publication directe des métadonnées dans la fiche store reste notre différence. Éviter : prix à quatre chiffres et hausse du plus haut plan (4 févr. 2026), tarifs divergents selon les sources.
+- Copier : pages « Phrase vs Lokalise » et notes de version hebdomadaires comme pages de confiance.
+### content-ideas
+- Hootsuite : copier les outils gratuits sous /social-media-tools menant à l'essai (fiche hootsuite.md). Éviter : prélèvements non voulus et renouvellement automatique, déconnexions et échecs de publication cités par les concurrents.
+### paywalls
+- ProsperStack, Churn Buster : cancel flows et win-back ; idée : proposer des offres de réabonnement liées aux abonnements App Store (non couvert). Source : liste.csv.
+### launch
+- Newly, Choicely : la passerelle build → lancement reste libre. AppLovin, AdMob : la monétisation par pub est le revenu de la plupart des apps gratuites ; à étudier avant d'élargir l'analytics.
+### site
+- Kit, beehiiv, MailerLite : collecte d'e-mails sur le site d'app ; prévoir un formulaire de liste d'attente simple.

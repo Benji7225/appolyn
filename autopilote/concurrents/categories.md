@@ -1,4 +1,4 @@
-# Carte du marché (mise à jour 08/12/2026, passage 21 : 553 acteurs, voir liste.csv)
+# Carte du marché (mise à jour 10/12/2026, passage 23 : 602 acteurs, voir liste.csv)
 
 Cible à terme : 300 à 500 acteurs. Sources : WebSearch, G2, Capterra, comparatifs (les sites éditeurs sont presque tous bloqués, voir JOURNAL.md). Les prix et revenus tiers divergent souvent : voir la ligne de chaque acteur.
 
@@ -328,3 +328,17 @@ Trous restants : kit presse d'app (toujours vide), Apple Ads (peu d'avis), reven
 - Écarté : Similarweb App Intelligence (ex-42matters) = doublon de la ligne Similarweb.
 - Lignes approfondies : AdsBuddy, Slopes, Apptally, App Store Operator, App Ads Manager, Hotpot.ai, Adoya, SocialBu, Screenhance, TestMu AI, AppMockup Generator, Vink, OpeninApp, Affise MMP, Campaign Manager for App Ads.
 - Trous : revenus prouvés d'indés (aucun ajout ≥10 k$/mois), kit presse d'app, avis réels sur les petits outils ; liste au-dessus du plafond de 500, à consolider.
+
+## Ajouts du passage 23 (10/12/2026) : 28 acteurs, total 602, 15 lignes approfondies, fiches Phrase, ASOMobile, Hootsuite
+| Catégorie | Nouveaux acteurs | Lecture |
+|---|---|---|
+| Monétisation publicitaire in-app | AppLovin (MAX), Google AdMob, Unity LevelPlay, Appodeal, Liftoff, InMobi | catégorie jusque-là absente : revenu d'apps gratuites, adjacent aux paywalls ; Appolyn ne la couvre pas |
+| SEO généraliste | Ahrefs, Semrush, Surfer SEO, SE Ranking | outils que les indés utilisent pour leur site et blog ; pas d'angle app |
+| Vidéo courte et affiliation | OpusClip, Submagic, Rewardful, FirstPromoter | promotion d'app par clips ; parrainage/affiliation pour SaaS |
+| Générateurs d'apps IA | Newly, Choicely | Newly = générateur mobile-first ; trou : aucun ne mène au lancement |
+| Rétention d'abonnements | ProsperStack, Churn Buster | cancel flows et relance de paiements ; peu pensés pour les abonnements App Store |
+| Support et e-mail | Help Scout, Plain, Kit, beehiiv, MailerLite | outils d'indés généraux ; Kit seul avec revenu sourcé (Sacra, ~52 M$ ARR 2025) |
+| Icônes | Icon Composer (Apple), Cloudinary App Icon Generator, IconDino, Iconic | l'outil officiel Apple est gratuit : ne pas concurrencer, relier |
+| Indé avec revenu | AppSignals (7 $/mois, TrustMRR) | aucun acteur ≥10 k$/mois prouvé dans ce lot hors Kit |
+
+Fiches : Phrase (TMS, pas de connecteur App Store Connect trouvé, donc trou), ASOMobile (plan Indie 47 $/an-mensuel 59 $ selon concurrents, 16 outils gratuits), Hootsuite (99 à 399 $ par utilisateur, reproches : prix, prélèvements, déconnexions). Trous restants : kit presse d'app, indés iOS à revenus prouvés, générateurs d'apps natifs iOS. Au-dessus de 500 acteurs : consolidation à faire.
