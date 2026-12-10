@@ -7,6 +7,15 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CircleCheck as CheckCircle2, CircleAlert, RefreshCw, Upload } from 'lucide-react';
+import {
+  checkKeyId,
+  checkIssuerId,
+  checkVendorNumber,
+  checkPrivateKey,
+  keyIdFromFileName,
+  diagnoseValidation,
+  type Diagnosis,
+} from '@/lib/asc-credentials';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -27,6 +36,7 @@ export default function AppStoreConnectSettings() {
   const [error, setError] = useState('');
   const [validating, setValidating] = useState(false);
   const [validationResult, setValidationResult] = useState<'valid' | 'invalid' | null>(null);
+  const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
 
   useEffect(() => {
     loadCreds();
@@ -37,10 +47,10 @@ export default function AppStoreConnectSettings() {
   // vraies données. Plus besoin de cliquer « Voir mes données » (le lien reste dispo pour aller
   // tout de suite). Le timer est nettoyé si l'utilisateur quitte la page entre-temps.
   useEffect(() => {
-    if (validationResult !== 'valid') return;
+    if (validationResult !== 'valid' || diagnosis?.tone !== 'ok') return;
     const t = setTimeout(() => router.push('/app'), 2500);
     return () => clearTimeout(t);
-  }, [validationResult, router]);
+  }, [validationResult, diagnosis, router]);
 
   // Never reads the private key: it is encrypted server-side and the column is
   // not readable by the browser. A stored row means a key is on file.
@@ -65,6 +75,19 @@ export default function AppStoreConnectSettings() {
     setSaving(true);
     setError('');
     setValidationResult(null);
+    setDiagnosis(null);
+
+    const firstProblem = [checkKeyId(creds.key_id), checkIssuerId(creds.issuer_id), checkVendorNumber(creds.vendor_number)].find((c) => !c.ok);
+    if (firstProblem) {
+      setError(firstProblem.message ?? 'Remplis le Key ID et l’Issuer ID.');
+      setSaving(false);
+      return;
+    }
+    if (creds.private_key.trim() && !checkPrivateKey(creds.private_key).ok) {
+      setError(checkPrivateKey(creds.private_key).message ?? 'Clé privée invalide.');
+      setSaving(false);
+      return;
+    }
 
     if (!creds.private_key.trim() && !hasStoredKey) {
       setError('Importe ton fichier de clé privée .p8.');
@@ -111,16 +134,19 @@ export default function AppStoreConnectSettings() {
   const handleValidate = async () => {
     setValidating(true);
     setValidationResult(null);
+    setDiagnosis(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const r = await fetch(
         `${SUPABASE_URL}/functions/v1/asc-proxy?action=validate-credentials`,
         { headers: { Authorization: `Bearer ${session?.access_token}`, 'apikey': SUPABASE_ANON_KEY } }
       );
-      const json = await r.json() as { valid?: boolean };
+      const json = await r.json() as { valid?: boolean; status?: number; appCount?: number };
       setValidationResult(json.valid ? 'valid' : 'invalid');
+      setDiagnosis(diagnoseValidation({ valid: !!json.valid, status: json.status ?? r.status, appCount: json.appCount }));
     } catch {
       setValidationResult('invalid');
+      setDiagnosis(diagnoseValidation(null));
     }
     setValidating(false);
   };
@@ -134,19 +160,35 @@ export default function AppStoreConnectSettings() {
             <CheckCircle2 className="h-3.5 w-3.5" /> Connecté
           </span>
         )}
+        {validationResult === null && hasStoredKey && (
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            <CheckCircle2 className="h-3.5 w-3.5" /> Clé enregistrée (pas encore testée)
+          </span>
+        )}
         {validationResult === 'invalid' && (
           <span className="flex items-center gap-1 text-xs text-red-500">
             <CircleAlert className="h-3.5 w-3.5" /> Identifiants invalides
           </span>
         )}
       </div>
-      <p className="text-xs text-muted-foreground mb-5 leading-relaxed">
-        Génère une clé API dans{' '}
-        <a href="https://appstoreconnect.apple.com/access/integrations/api" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors">
-          App Store Connect → Utilisateurs et accès → Intégrations
-        </a>
-        . Télécharge le fichier .p8 et importe-le ci-dessous avec ton Key ID et ton Issuer ID.
+      <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
+        Appolyn lit tes chiffres et publie ta fiche à ta place grâce à une clé API Apple. Ça prend 3 minutes et tu peux la révoquer quand tu veux.
       </p>
+      <details open={!hasStoredKey} className="group mb-5 rounded-lg border border-border/40 bg-muted/20 px-4 py-3">
+        <summary className="cursor-pointer text-xs font-medium list-none [&::-webkit-details-marker]:hidden">Pas à pas : où trouver ces 3 éléments</summary>
+        <ol className="mt-3 space-y-2 text-xs text-muted-foreground leading-relaxed list-decimal pl-4">
+          <li>
+            Ouvre{' '}
+            <a href="https://appstoreconnect.apple.com/access/integrations/api" target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground transition-colors">
+              App Store Connect → Utilisateurs et accès → Intégrations
+            </a>
+            . Seuls le titulaire du compte et les Admins voient cet onglet.
+          </li>
+          <li>Clique sur « Générer une clé API » (ou « + »), choisis une <strong>clé d&apos;équipe</strong> avec le rôle <strong>Admin</strong> ou <strong>App Manager</strong>. Une clé individuelle n&apos;a pas d&apos;Issuer ID.</li>
+          <li>Télécharge le fichier <code className="font-mono">AuthKey_XXXXXXXXXX.p8</code> tout de suite : Apple ne le propose qu&apos;une seule fois. Si tu le perds, révoque la clé et crée-en une autre.</li>
+          <li>Recopie le <strong>Key ID</strong> (dans la liste des clés) et l&apos;<strong>Issuer ID</strong> (en haut de la page). Importer le .p8 remplit le Key ID tout seul.</li>
+        </ol>
+      </details>
       <form onSubmit={handleSaveCreds} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="key-id">Key ID</Label>
@@ -154,10 +196,12 @@ export default function AppStoreConnectSettings() {
             id="key-id"
             placeholder="XXXXXXXXXX"
             value={creds.key_id}
-            onChange={(e) => setCreds((p) => ({ ...p, key_id: e.target.value }))}
+            onChange={(e) => setCreds((p) => ({ ...p, key_id: e.target.value.trim() }))}
             required
+            aria-invalid={!!creds.key_id && !checkKeyId(creds.key_id).ok}
             className="font-mono text-sm"
           />
+          <FieldHint check={checkKeyId(creds.key_id)} />
           <p className="text-xs text-muted-foreground">Affiché à côté de ta clé, dans la liste des clés API (10 caractères).</p>
         </div>
         <div className="space-y-1.5">
@@ -166,10 +210,12 @@ export default function AppStoreConnectSettings() {
             id="issuer-id"
             placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
             value={creds.issuer_id}
-            onChange={(e) => setCreds((p) => ({ ...p, issuer_id: e.target.value }))}
+            onChange={(e) => setCreds((p) => ({ ...p, issuer_id: e.target.value.trim() }))}
             required
+            aria-invalid={!!creds.issuer_id && !checkIssuerId(creds.issuer_id).ok}
             className="font-mono text-sm"
           />
+          <FieldHint check={checkIssuerId(creds.issuer_id)} />
           <p className="text-xs text-muted-foreground">En haut de la page Intégrations, au-dessus de la liste des clés (le même pour toutes tes clés).</p>
         </div>
         <div className="space-y-1.5">
@@ -178,9 +224,10 @@ export default function AppStoreConnectSettings() {
             id="vendor-number"
             placeholder="ex. 12345678"
             value={creds.vendor_number}
-            onChange={(e) => setCreds((p) => ({ ...p, vendor_number: e.target.value }))}
+            onChange={(e) => setCreds((p) => ({ ...p, vendor_number: e.target.value.trim() }))}
             className="font-mono text-sm max-w-[220px]"
           />
+          <FieldHint check={checkVendorNumber(creds.vendor_number)} />
           <p className="text-xs text-muted-foreground">
             Disponible dans App Store Connect → Ventes et tendances. Nécessaire pour afficher tes vrais téléchargements et revenus.
           </p>
@@ -190,7 +237,12 @@ export default function AppStoreConnectSettings() {
           <P8FileUpload
             currentKey={creds.private_key}
             alreadyStored={hasStoredKey}
-            onChange={(key) => setCreds((p) => ({ ...p, private_key: key }))}
+            onChange={(key, fileName) => setCreds((p) => ({
+              ...p,
+              private_key: key,
+              // AuthKey_<KeyID>.p8 : on pré-remplit le Key ID s'il est encore vide.
+              key_id: p.key_id || (fileName ? keyIdFromFileName(fileName) ?? '' : ''),
+            }))}
           />
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
@@ -218,11 +270,24 @@ export default function AppStoreConnectSettings() {
             </span>
           )}
         </div>
-        {validationResult === 'valid' && (
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3.5 py-3 text-sm">
-            <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-            <span className="text-foreground">Connexion réussie. Chargement de tes données…</span>
-            <a href="/app" className="text-primary hover:underline font-medium ml-auto whitespace-nowrap">Voir maintenant →</a>
+        {diagnosis && (
+          <div className={`flex items-start gap-2 rounded-lg border px-3.5 py-3 text-sm ${
+            diagnosis.tone === 'ok' ? 'border-emerald-500/30 bg-emerald-500/5'
+              : diagnosis.tone === 'warning' ? 'border-amber-500/30 bg-amber-500/5'
+              : 'border-red-500/30 bg-red-500/5'
+          }`} role="status">
+            {diagnosis.tone === 'ok'
+              ? <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />
+              : <CircleAlert className={`h-4 w-4 shrink-0 mt-0.5 ${diagnosis.tone === 'warning' ? 'text-amber-500' : 'text-red-500'}`} />}
+            <div className="min-w-0">
+              <p className="font-medium text-foreground">{diagnosis.title}</p>
+              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
+                {diagnosis.tone === 'ok' ? 'Chargement de tes données…' : diagnosis.detail}
+              </p>
+            </div>
+            {diagnosis.tone === 'ok' && (
+              <a href="/app" className="text-primary hover:underline font-medium ml-auto whitespace-nowrap">Voir maintenant →</a>
+            )}
           </div>
         )}
       </form>
@@ -230,7 +295,12 @@ export default function AppStoreConnectSettings() {
   );
 }
 
-function P8FileUpload({ currentKey, alreadyStored, onChange }: { currentKey: string; alreadyStored: boolean; onChange: (key: string) => void }) {
+function FieldHint({ check }: { check: { ok: boolean; message?: string } }) {
+  if (check.ok || !check.message) return null;
+  return <p className="text-xs text-amber-500">{check.message}</p>;
+}
+
+function P8FileUpload({ currentKey, alreadyStored, onChange }: { currentKey: string; alreadyStored: boolean; onChange: (key: string, fileName?: string) => void }) {
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState('');
   // "loaded" = a key is on file (either just picked, or already stored server-side)
@@ -247,11 +317,12 @@ function P8FileUpload({ currentKey, alreadyStored, onChange }: { currentKey: str
     const reader = new FileReader();
     reader.onload = (ev) => {
       const text = (ev.target?.result as string).trim();
-      if (!text.includes('-----BEGIN')) {
-        setError('Ce fichier ne ressemble pas à une clé privée .p8 valide.');
+      const check = checkPrivateKey(text);
+      if (!check.ok) {
+        setError(check.message ?? 'Ce fichier ne ressemble pas à une clé privée .p8 valide.');
         return;
       }
-      onChange(text);
+      onChange(text, file.name);
       setFileName(file.name);
     };
     reader.readAsText(file);

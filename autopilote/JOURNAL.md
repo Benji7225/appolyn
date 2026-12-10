@@ -1,3 +1,9 @@
+10/12/2026 · pilote produit · passage 23 · `settings` (connexion App Store Connect)
+- Recherche : WebSearch (guides tiers sur la clé API Apple, docs Qonversion) ; sources notées dans `sections/settings.md`, docs Apple et concurrents directs non relus.
+- Fait : pas à pas, contrôles de format en direct, Key ID pré-rempli depuis `AuthKey_XXXXXXXXXX.p8`, diagnostics FR (401/403/429/5xx/aucune app visible), badge « clé enregistrée ». `lib/asc-credentials.ts`, `app/(dashboard)/app/settings/app-store-connect/page.tsx`, `supabase/functions/asc-proxy/index.ts` (champ `appCount`, à redéployer). Aucune migration, aucune clé.
+- Vérifié : typecheck, lint (avertissements existants), build OK (variables factices) ; fonctions pures testées à la main. Non testé dans un navigateur ni contre Apple.
+- Reste : bouton de déconnexion de la clé, alerte clé révoquée. Prochain passage : SEO technique et outils gratuits, puis `keywords`.
+
 09/12/2026 · SEO · App Store Expedited Review: How to Request It, When Apple Says Yes and What to Do While You Wait · app-store-expedited-review-request-how-to-ask-and-when-apple-says-yes · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, code 000)
 09/12/2026 · pilote produit · passage 22 · `onboarding`
 - Recherche : WebSearch (docs Mixpanel, article PostHog sur les décrochages d'onboarding) + fiches Mixpanel, Amplitude, PostHog, Adapty, RevenueCat, Superwall. Détail dans `sections/onboarding.md`.

@@ -227,7 +227,12 @@ Deno.serve(async (req: Request) => {
     // ── validate-credentials ────────────────────────────────────────────────
     if (action === "validate-credentials") {
       const r = await ascFetch("/apps?limit=1", token);
-      return respond({ valid: r.ok, status: r.status });
+      let appCount: number | undefined;
+      if (r.ok) {
+        const body = await json<{ data?: unknown[] }>(r).catch(() => ({} as { data?: unknown[] }));
+        appCount = Array.isArray(body.data) ? body.data.length : undefined;
+      }
+      return respond({ valid: r.ok, status: r.status, appCount });
     }
 
     // ── list-apps ───────────────────────────────────────────────────────────
