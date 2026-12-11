@@ -4,6 +4,8 @@
 > Les anciens fichiers `BACKLOG.md`, `WISHLIST.md` et `ROADMAP.md` à la racine contiennent les demandes de Benjamin de
 > juin à septembre 2026 : les reprendre ici au fil des passages, en priorité.
 
+- ⛔ PRIORITÉ (vu le 11/12 sur un aperçu local avec les vraies données de Vision) · health · le pilier « Préparation au lancement » affiche 0 étape sur 26 alors que la page Lancement affiche 7/26 : `lib/use-app-health.ts` ne compte que les lignes `launch_checklist` cochées à la main, pas les étapes détectées automatiquement (`auto` dans `app/(dashboard)/app/launch/page.tsx`). Une seule source de vérité pour les deux pages · deux chiffres différents pour la même chose = produit pas pro · haute
+- ⛔ PRIORITÉ (11/12) · charte · homogénéiser les pages existantes à `CHARTE.md` (ex. emoji 📈 isolé dans Avis, ossature de page variable d'une section à l'autre) · règle de Benjamin : « un truc homogène, qui fasse pro » · haute
 - keywords · export CSV des mots-clés suivis · standard chez les outils ASO · moyenne
 - keywords · tableau lisible sur mobile (grille à colonnes fixes) · usage téléphone · haute
 - keywords · actualisation quotidienne serveur (cron) du rang · sinon l'historique n'avance que si la page est ouverte · haute
