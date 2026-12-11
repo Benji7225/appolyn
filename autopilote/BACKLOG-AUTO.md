@@ -7,7 +7,7 @@
 ## ⛔ EN COURS SUR LE MAC (session de Benjamin, depuis le 11/12 au soir) : n'y touche pas
 
 Sections refaites à la main contre les vrais produits concurrents, après le verdict de Benjamin (30/100) :
-**ossature commune des pages (largeur, en-tête, chargements)**, **analytics**, **reviews** (avis et notes), **competitors**, **finance** (trésorerie), **keywords**, **site**, **health**, **launch**.
+**ossature commune des pages (largeur, en-tête, chargements)**, **accueil** (`app/(dashboard)/app/page.tsx`), **analytics**, **reviews** (avis et notes), **competitors**, **finance** (trésorerie), **keywords**, **localization**, **site**, **marketing** (organique, pub, connexions, `social`), **health**, **launch**, et la fonction serveur **asc-proxy**.
 Prends la section suivante de la rotation en dehors de cette liste. Cette liste est retirée à la main quand la session a fini.
 
 - ⛔ PRIORITÉ (vu le 11/12 sur un aperçu local avec les vraies données de Vision) · health · le pilier « Préparation au lancement » affiche 0 étape sur 26 alors que la page Lancement affiche 7/26 : `lib/use-app-health.ts` ne compte que les lignes `launch_checklist` cochées à la main, pas les étapes détectées automatiquement (`auto` dans `app/(dashboard)/app/launch/page.tsx`). Une seule source de vérité pour les deux pages · deux chiffres différents pour la même chose = produit pas pro · haute
