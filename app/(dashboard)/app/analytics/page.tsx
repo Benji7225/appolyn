@@ -31,6 +31,9 @@ type SubMetric = {
   activeSubscribers: number; mrr: number; arr: number;
   newSubscribers: number; cancellations: number; renewals: number;
   renewalRate: number | null; churnRate: number | null;
+  // Depuis le 11/12 (rapports d'événements d'abonnement d'Apple, sans SDK) :
+  activeTrials?: number; trialsStarted?: number; trialConversions?: number;
+  trialConversionRate?: number | null; trialCancellations?: number; billingIssues?: number;
 };
 
 // Une cohorte de rétention : utilisateurs éligibles (assez vieux pour le jour N)
@@ -42,6 +45,7 @@ type SalesResponse = {
   rows?: Bucket[]; totalDownloads?: number; totalRevenue?: number;
   previous?: { downloads: number; revenue: number } | null;
   windowDays?: number; byCountry?: Country[]; error?: string;
+  from?: string; to?: string;
 };
 
 const RANGE_OPTIONS: { value: Range; label: string }[] = [
@@ -189,6 +193,9 @@ export default function AnalyticsPage() {
   const [totals, setTotals] = useState({ revenue: 0, downloads: 0 });
   const [previous, setPrevious] = useState<{ downloads: number; revenue: number } | null>(null);
   const [spanDays, setSpanDays] = useState(30);
+  // Dates exactes de la période chargée (renvoyées par les ventes) : TOUS les autres
+  // chiffres (abonnements, essais, impressions) se calculent sur ces mêmes dates.
+  const [period, setPeriod] = useState<{ from: string; to: string } | null>(null);
 
   const [range, setRange] = useState<Range>('30d');
   const [compare, setCompare] = useState<Compare>('prev');
@@ -263,6 +270,7 @@ export default function AnalyticsPage() {
     setTotals({ revenue: j.totalRevenue ?? 0, downloads: j.totalDownloads ?? 0 });
     setPrevious(j.previous ?? null);
     setSpanDays(j.rangeDays ?? j.windowDays ?? 30);
+    if (j.from && j.to) setPeriod((p) => (p && p.from === j.from && p.to === j.to ? p : { from: j.from!, to: j.to! }));
   };
 
   const loadSales = async () => {
@@ -291,12 +299,13 @@ export default function AnalyticsPage() {
   // Apple's subscription reports. Stays empty (not faked) until the app has
   // subscribers; the backend caps the sub window at 90 days.
   const loadSubs = async (days: number) => {
+    setSubsReady(false);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const r = await fetch(`${ASC_PROXY_URL}?action=get-subscriptions`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ rangeDays: Math.min(days, 90), ascAppId }),
+        body: JSON.stringify(period ? { from: period.from, to: period.to, ascAppId } : { rangeDays: days, ascAppId }),
       });
       const j = await r.json() as { current?: SubMetric; previous?: SubMetric };
       if (j.current && j.previous) { setSubs({ current: j.current, previous: j.previous }); setSubsReady(true); }
@@ -310,16 +319,16 @@ export default function AnalyticsPage() {
   }, [hasCreds, range, compare, from, to, ascAppId]);
 
   useEffect(() => {
-    if (hasCreds) loadSubs(spanDays);
+    if (hasCreds && period) loadSubs(spanDays);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasCreds, spanDays, ascAppId]);
+  }, [hasCreds, period, ascAppId]);
 
   // Impressions + vues de page produit via l'API App Analytics d'Apple (asynchrone).
   // L'edge renvoie un statut ; on ne remplit le haut de l'entonnoir QUE si 'ready',
   // sinon il garde « bientôt ». Défensif : aucune erreur ne casse la page.
   const loadAppAnalytics = async () => {
-    if (!ascAppId) { setAppAnalytics(null); return; }
-    const key = `appanalytics:${ascAppId}`;
+    if (!ascAppId || !period) { setAppAnalytics(null); return; }
+    const key = `appanalytics:${ascAppId}:${period.from}:${period.to}`;
     const cached = getCache<{ impressions: number; pageViews: number }>(key);
     if (cached) setAppAnalytics(cached); else setAppAnalytics(null);
     try {
@@ -327,7 +336,7 @@ export default function AnalyticsPage() {
       const r = await fetch(`${ASC_PROXY_URL}?action=get-app-analytics`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ascAppId }),
+        body: JSON.stringify({ ascAppId, from: period.from, to: period.to }),
       });
       const j = await r.json() as { status?: string; impressions?: number; pageViews?: number };
       if (j.status === 'ready' && (j.impressions != null || j.pageViews != null)) {
@@ -339,7 +348,7 @@ export default function AnalyticsPage() {
   useEffect(() => {
     if (hasCreds) loadAppAnalytics();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasCreds, ascAppId]);
+  }, [hasCreds, ascAppId, period]);
 
   // Revenu par produit depuis les events StoreKit du SDK (value = prix réel payé,
   // currency = devise réelle). On groupe par produit + prix : un même produit vendu
@@ -527,7 +536,11 @@ export default function AnalyticsPage() {
   const subP = subs?.previous;
   const subCmp = compare !== 'none' && !!subP;
   const hasSubs = subsReady && !!subC &&
-    (subC.activeSubscribers > 0 || subC.newSubscribers > 0 || subC.cancellations > 0 || subC.renewals > 0);
+    (subC.activeSubscribers > 0 || subC.newSubscribers > 0 || subC.cancellations > 0 || subC.renewals > 0 || (subC.trialsStarted ?? 0) > 0 || (subC.activeTrials ?? 0) > 0);
+  // Essais et payants de la période, depuis les rapports d'Apple (pas besoin du SDK).
+  const appleTrials = subsReady && subC && subC.trialsStarted != null ? subC.trialsStarted : null;
+  const appleConversions = subsReady && subC && subC.trialConversions != null ? subC.trialConversions : null;
+  const applePayers = subsReady && subC ? subC.newSubscribers : null;
 
   // Full KPI catalog — every value derived from real data. The user picks which
   // ones show and in which order (see kpiOrder).
@@ -546,8 +559,8 @@ export default function AnalyticsPage() {
     { id: 'arpu', label: 'ARPU', value: hasClients ? fmtMoney(arpu) : '—', sub: hasClients ? 'Revenu / utilisateur' : 'Dès tes 1res installs (SDK)', hint: 'Revenu moyen par utilisateur, payeurs et non-payeurs confondus (revenu ÷ tous les utilisateurs).' },
     { id: 'arppu', label: 'ARPPU', value: clientStats.paying > 0 ? fmtMoney(arppu) : '—', sub: clientStats.paying > 0 ? 'Revenu / payeur' : 'Dès tes 1ers achats (SDK)', hint: 'Revenu moyen par utilisateur qui paie (revenu ÷ payeurs uniquement).' },
     { id: 'ltv', label: 'LTV réalisée', value: clientStats.paying > 0 ? fmtMoney(arppu) : '—', sub: clientStats.paying > 0 ? 'Revenu cumulé / payeur' : 'Dès tes 1ers achats (SDK)', hint: 'Ce qu\'un client payeur t\'a rapporté en cumulé jusqu\'ici, en moyenne.' },
-    { id: 'trials', label: 'Essais', value: trialStats.trials > 0 ? trialStats.trials.toLocaleString('fr-FR') : '—', sub: trialStats.trials > 0 ? 'Essais démarrés (SDK)' : 'Dès tes 1ers essais (SDK)', hint: 'Nombre d\'essais gratuits démarrés sur la période.' },
-    { id: 'trialConv', label: "Conversion d'essai", value: trialStats.trials > 0 ? `${trialConv}%` : '—', sub: trialStats.trials > 0 ? `${trialStats.converted}/${trialStats.trials} convertis` : 'Essai → payant', hint: 'Part de tes essais gratuits qui deviennent des abonnements payants. Sous 5 %, il y a un problème de paywall ou de promesse.' },
+    { id: 'trials', label: 'Essais commencés', value: appleTrials != null ? appleTrials.toLocaleString('fr-FR') : trialStats.trials > 0 ? trialStats.trials.toLocaleString('fr-FR') : '—', delta: subCmp && subP && appleTrials != null && subP.trialsStarted != null ? pct(appleTrials, subP.trialsStarted) : undefined, sub: subC?.activeTrials ? `${subC.activeTrials} en cours aujourd'hui` : `Sur ${rangeLabel}`, hint: 'Essais gratuits démarrés sur la période (rapports d\'abonnements d\'Apple).' },
+    { id: 'trialConv', label: "Conversion d'essai", value: appleTrials ? `${Math.round(((appleConversions ?? 0) / appleTrials) * 100)} %` : trialStats.trials > 0 ? `${trialConv} %` : '—', sub: appleTrials ? `${appleConversions ?? 0} sur ${appleTrials} essais` : trialStats.trials > 0 ? `${trialStats.converted}/${trialStats.trials} convertis` : 'Essai → payant', hint: 'Essais devenus payants sur la période. Un essai qui commence en fin de période se convertit après : regarde 30 jours ou plus.' },
     { id: 'topCountry', label: 'Meilleur pays', value: byCountry.length ? countryName(byCountry[0].code) : '—', sub: byCountry.length ? fmtMoney(byCountry[0].revenue) : undefined, hint: 'Le pays qui te rapporte le plus de revenu sur la période.' },
     { id: 'countries', label: 'Pays actifs', value: byCountry.length ? String(byCountry.length) : '—', sub: 'Avec des ventes', hint: 'Nombre de pays où tu as fait au moins une vente sur la période.' },
   ];
@@ -631,9 +644,9 @@ export default function AnalyticsPage() {
             impressions={appAnalytics?.impressions ?? null}
             pageViews={appAnalytics?.pageViews ?? null}
             downloads={winDl}
-            trials={trialStats.trials}
-            trialsConverted={trialStats.converted}
-            payers={clientStats.paying}
+            trials={appleTrials ?? trialStats.trials}
+            trialsConverted={appleConversions ?? trialStats.converted}
+            payers={applePayers ?? clientStats.paying}
             isLive={hasCreds === true}
           />
         );

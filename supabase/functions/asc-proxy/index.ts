@@ -1332,8 +1332,14 @@ Deno.serve(async (req: Request) => {
       const eventsFor = async (dates: string[]) => {
         const totals = zero();
         const byDay: Record<string, Ev> = {};
-        const reps = await daily(dates, "SUBSCRIPTION_EVENT", EVT_VERSION);
-        for (const date of dates) {
+        // Un événement est compté au jour où il s'est produit (« Event Date »). Le
+        // rapport d'Apple est daté à l'heure du Pacifique : un essai pris le 4 au matin
+        // à Paris peut tomber dans le rapport du 3. On lit donc un jour de plus de
+        // chaque côté, puis on garde les événements dont la date est dans la période.
+        const first = dates[0], last = dates[dates.length - 1];
+        const span = [addDays(first, -1), ...dates, ...(addDays(last, 1) <= yesterday ? [addDays(last, 1)] : [])];
+        const reps = await daily(span, "SUBSCRIPTION_EVENT", EVT_VERSION);
+        for (const date of span) {
           for (const row of reps.get(date) ?? []) {
             if (!keepSubRow(row)) continue;
             let k = classify(row["Event"] ?? "");
@@ -1342,7 +1348,8 @@ Deno.serve(async (req: Request) => {
             // un abonné payant perdu : RevenueCat les sépare, nous aussi.
             if (k === "cancellations" && /free trial/i.test(row["Subscription Offer Type"] ?? "")) k = "trialCancellations";
             const qty = num(row["Quantity"]) || 1;
-            const day = date;
+            const day = isDay(row["Event Date"]) ? row["Event Date"] : date;
+            if (day < first || day > last) continue;
             totals[k] += qty;
             (byDay[day] ?? (byDay[day] = zero()))[k] += qty;
           }
