@@ -11,6 +11,44 @@ const corsHeaders = {
 
 const ASC_BASE = "https://api.appstoreconnect.apple.com/v1";
 
+// ── Taux de change (11/12/2026) ─────────────────────────────────────────────
+// Apple exprime « Developer Proceeds » dans la devise du pays de l'acheteur
+// (« Currency of Proceeds » : USD, THB, JPY…). Avant, on additionnait ces montants
+// tels quels et on les affichait en euros. Comme Appfigures (estimation au taux du
+// jour) et Apple (« The actual amount you receive may be different »), on convertit
+// chaque ligne avant de sommer, et on dit que c'est une estimation. Taux du jour,
+// gardés 6 h par instance ; repli sur la BCE (Frankfurter) si la source tombe.
+type Fx = { base: string; rates: Record<string, number>; date: string; source: string; at: number };
+let fxCache: Fx | null = null;
+async function getFx(base = "EUR"): Promise<Fx | null> {
+  if (fxCache && fxCache.base === base && Date.now() - fxCache.at < 6 * 3600_000) return fxCache;
+  try {
+    const r = await fetch(`https://open.er-api.com/v6/latest/${base}`);
+    const j = await r.json();
+    if (j?.result === "success" && j.rates) {
+      const date = new Date((j.time_last_update_unix ?? Date.now() / 1000) * 1000).toISOString().slice(0, 10);
+      fxCache = { base, rates: j.rates, date, source: "ExchangeRate-API", at: Date.now() };
+      return fxCache;
+    }
+  } catch { /* repli BCE */ }
+  try {
+    const r = await fetch(`https://api.frankfurter.dev/v1/latest?base=${base}`);
+    const j = await r.json();
+    if (j?.rates) {
+      fxCache = { base, rates: { ...j.rates, [base]: 1 }, date: j.date ?? "", source: "BCE (Frankfurter)", at: Date.now() };
+      return fxCache;
+    }
+  } catch { /* aucun taux */ }
+  return null;
+}
+// Montant converti dans la devise de base, ou null si la devise n'a pas de taux.
+function toBase(amount: number, currency: string, fx: Fx | null): number | null {
+  const cur = (currency || "").trim().toUpperCase();
+  if (!cur || !fx || cur === fx.base) return amount;
+  const rate = fx.rates[cur];
+  return rate && rate > 0 ? amount / rate : null;
+}
+
 // ── Encryption at rest ──────────────────────────────────────────────────────
 // The App Store Connect .p8 private key is encrypted with AES-256-GCM before it
 // ever reaches the database. The encryption key is derived (HKDF-SHA256) from a
@@ -931,8 +969,11 @@ Deno.serve(async (req: Request) => {
         if (start > end) start = end;
       } else {
         const span =
-          range === "today" ? 1 :
+          range === "today" || range === "yesterday" ? 1 :
           range === "7d" ? 7 :
+          range === "14d" ? 14 :
+          range === "28d" ? 28 :
+          range === "180d" ? 180 :
           range === "30d" ? 30 :
           range === "90d" ? 90 :
           range === "365d" ? 365 :
@@ -942,12 +983,25 @@ Deno.serve(async (req: Request) => {
       let spanDays = dayDiff(end, start) + 1;
       if (spanDays < 1) spanDays = 1;
 
+      if (range === "all") start = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
+      spanDays = dayDiff(end, start) + 1;
+
       // ── chart granularity (also drives the Apple report frequency) ──────────
       const granularity: "day" | "week" | "month" =
         spanDays <= 92 ? "day" : spanDays <= 372 ? "week" : "month";
 
       // Build the list of Apple report requests covering [winStart, winEnd].
-      type Desc = { frequency: "DAILY" | "WEEKLY" | "MONTHLY"; reportDate: string; bucket: string };
+      // 11/12/2026 : les bords partiels se lisent en rapports QUOTIDIENS. Avant, le
+      // mois en cours (pas encore de rapport mensuel chez Apple) et la semaine en
+      // cours manquaient toujours : « Depuis le début » affichait 0,00 € alors que les
+      // 30 derniers jours montraient 18,49 €. Un rapport hebdo ou mensuel pas encore
+      // publié retombe aussi sur ses jours.
+      type Desc = { frequency: "DAILY" | "WEEKLY" | "MONTHLY"; reportDate: string; bucket: string; days?: string[] };
+      const daysBetween = (a: Date, b: Date) => {
+        const out: string[] = [];
+        for (const d = new Date(a); d <= b; d.setUTCDate(d.getUTCDate() + 1)) out.push(iso(d));
+        return out;
+      };
       const descriptorsFor = (winStart: Date, winEnd: Date): Desc[] => {
         const out: Desc[] = [];
         if (granularity === "day") {
@@ -956,62 +1010,119 @@ Deno.serve(async (req: Request) => {
             out.push({ frequency: "DAILY", reportDate: s, bucket: s });
           }
         } else if (granularity === "week") {
-          // Apple weekly reports are keyed by the Sunday that ends the week.
-          const d = new Date(winEnd);
-          d.setUTCDate(d.getUTCDate() - d.getUTCDay()); // step back to Sunday <= winEnd
-          for (; d >= winStart; d.setUTCDate(d.getUTCDate() - 7)) {
-            const s = iso(d);
-            out.push({ frequency: "WEEKLY", reportDate: s, bucket: s });
+          // Semaines Apple : du lundi au dimanche, clé = le dimanche qui la termine.
+          const sunAfter = (d: Date) => { const x = new Date(d); x.setUTCDate(x.getUTCDate() + ((7 - x.getUTCDay()) % 7)); return x; };
+          for (let wkEnd = sunAfter(winStart); ; wkEnd.setUTCDate(wkEnd.getUTCDate() + 7)) {
+            const wkStart = new Date(wkEnd); wkStart.setUTCDate(wkStart.getUTCDate() - 6);
+            if (wkStart > winEnd) break;
+            const bucket = iso(wkEnd);
+            const from = wkStart < winStart ? winStart : wkStart;
+            const to = wkEnd > winEnd ? winEnd : wkEnd;
+            if (from.getTime() === wkStart.getTime() && to.getTime() === wkEnd.getTime()) {
+              out.push({ frequency: "WEEKLY", reportDate: bucket, bucket, days: daysBetween(wkStart, wkEnd) });
+            } else {
+              for (const day of daysBetween(from, to)) out.push({ frequency: "DAILY", reportDate: day, bucket });
+            }
           }
         } else {
-          const d = new Date(Date.UTC(winEnd.getUTCFullYear(), winEnd.getUTCMonth(), 1));
-          const min = new Date(Date.UTC(winStart.getUTCFullYear(), winStart.getUTCMonth(), 1));
-          for (; d >= min; d.setUTCMonth(d.getUTCMonth() - 1)) {
-            const s = iso(d).slice(0, 7); // Apple expects YYYY-MM for MONTHLY
-            out.push({ frequency: "MONTHLY", reportDate: s, bucket: s });
+          for (let m = new Date(Date.UTC(winStart.getUTCFullYear(), winStart.getUTCMonth(), 1)); m <= winEnd; m.setUTCMonth(m.getUTCMonth() + 1)) {
+            const mEnd = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 0));
+            const bucket = iso(m).slice(0, 7); // Apple expects YYYY-MM for MONTHLY
+            if (mEnd <= winEnd) {
+              out.push({ frequency: "MONTHLY", reportDate: bucket, bucket, days: daysBetween(m, mEnd) });
+            } else {
+              for (const day of daysBetween(m, winEnd)) out.push({ frequency: "DAILY", reportDate: day, bucket });
+            }
           }
         }
         return out;
       };
 
       // SALES SUMMARY reports share one schema across DAILY/WEEKLY/MONTHLY.
-      type SaleRow = { type: string; units: number; proceeds: number; country: string; appleId: string; parentId: string };
+      type SaleRow = { type: string; units: number; proceeds: number; currency: string; country: string; appleId: string; parentId: string; sku: string; title: string };
       const parseSales = (text: string): SaleRow[] => {
         const lines = text.split("\n").filter((l) => l.trim().length > 0);
         if (lines.length < 2) return [];
         const headers = lines[0].split("\t").map((h) => h.trim());
-        const iType = headers.indexOf("Product Type Identifier");
-        const iUnits = headers.indexOf("Units");
-        const iProc = headers.indexOf("Developer Proceeds");
-        const iCountry = headers.indexOf("Country Code");
-        const iAppleId = headers.indexOf("Apple Identifier");
-        const iParent = headers.indexOf("Parent Identifier");
+        const col = (name: string) => headers.indexOf(name);
+        const iType = col("Product Type Identifier"), iUnits = col("Units"), iProc = col("Developer Proceeds");
+        const iCur = col("Currency of Proceeds"), iCountry = col("Country Code");
+        const iAppleId = col("Apple Identifier"), iParent = col("Parent Identifier");
+        const iSku = col("SKU"), iTitle = col("Title");
+        const at = (c: string[], i: number) => (i >= 0 ? (c[i] ?? "").trim() : "");
         const out: SaleRow[] = [];
         for (const line of lines.slice(1)) {
           const c = line.split("\t");
           out.push({
-            type: (c[iType] ?? "").trim(),
-            units: parseInt(c[iUnits] ?? "0", 10) || 0,
-            proceeds: parseFloat((c[iProc] ?? "0").replace(",", ".")) || 0,
-            country: (c[iCountry] ?? "").trim().toUpperCase(),
-            appleId: iAppleId >= 0 ? (c[iAppleId] ?? "").trim() : "",
-            parentId: iParent >= 0 ? (c[iParent] ?? "").trim() : "",
+            type: at(c, iType),
+            units: parseInt(at(c, iUnits) || "0", 10) || 0,
+            proceeds: parseFloat((at(c, iProc) || "0").replace(",", ".")) || 0,
+            currency: at(c, iCur).toUpperCase(),
+            country: at(c, iCountry).toUpperCase(),
+            appleId: at(c, iAppleId),
+            parentId: at(c, iParent),
+            sku: at(c, iSku),
+            title: at(c, iTitle),
           });
         }
         return out;
       };
 
-      const fetchReport = async (d: Desc): Promise<{ bucket: string; rows: SaleRow[] }> => {
+      // Un rapport publié ne change plus : on le garde dans `asc_report_days` (clé =
+      // vendeur + type + jour), comme les rapports d'abonnement. Un 404 (« aucune
+      // vente ») n'est gardé que quand Apple a eu le temps de publier.
+      const yIso = iso(yesterday);
+      const cacheKey = (d: Desc) => ({
+        type: `SALES_${d.frequency}`,
+        day: d.frequency === "MONTHLY" ? `${d.reportDate}-01` : d.reportDate,
+      });
+      const periodEnd = (d: Desc) => d.days ? d.days[d.days.length - 1] : d.reportDate;
+      const addIso = (day: string, n: number) => { const x = new Date(`${day}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return iso(x); };
+      const cached = new Map<string, SaleRow[]>();
+      const toStore: { vendor_number: string; report_type: string; day: string; rows: unknown }[] = [];
+      const loadCache = async (descs: Desc[]) => {
+        const byType = new Map<string, string[]>();
+        for (const d of descs) {
+          const k = cacheKey(d);
+          if (!byType.has(k.type)) byType.set(k.type, []);
+          byType.get(k.type)!.push(k.day);
+          if (d.days && d.frequency !== "DAILY") {
+            if (!byType.has("SALES_DAILY")) byType.set("SALES_DAILY", []);
+            byType.get("SALES_DAILY")!.push(...d.days);
+          }
+        }
+        try {
+          for (const [type, days] of byType) {
+            const uniq = [...new Set(days)];
+            for (let i = 0; i < uniq.length; i += 200) {
+              const { data } = await supabase.from("asc_report_days").select("day, rows")
+                .eq("vendor_number", vendorNumber).eq("report_type", type).in("day", uniq.slice(i, i + 200));
+              for (const c of (data ?? []) as { day: string; rows: SaleRow[] }[]) cached.set(`${type}|${c.day}`, c.rows ?? []);
+            }
+          }
+        } catch { /* pas de table : sans cache */ }
+      };
+      const fetchOne = async (frequency: Desc["frequency"], reportDate: string, end: string): Promise<SaleRow[] | null> => {
+        const k = cacheKey({ frequency, reportDate, bucket: "" });
+        const hit = cached.get(`${k.type}|${k.day}`);
+        if (hit) return hit;
         const r = await ascFetch(
-          `/salesReports?filter[frequency]=${d.frequency}&filter[reportDate]=${d.reportDate}&filter[reportType]=SALES&filter[reportSubType]=SUMMARY&filter[vendorNumber]=${vendorNumber}`,
+          `/salesReports?filter[frequency]=${frequency}&filter[reportDate]=${reportDate}&filter[reportType]=SALES&filter[reportSubType]=SUMMARY&filter[vendorNumber]=${vendorNumber}`,
           token, { headers: { Accept: "application/a-gzip" } },
         );
-        if (!r.ok) return { bucket: d.bucket, rows: [] };
+        if (r.status === 404) {
+          const settled = frequency === "MONTHLY" ? addIso(end, 15) <= yIso : addIso(end, 3) <= yIso;
+          if (settled) toStore.push({ vendor_number: vendorNumber, report_type: k.type, day: k.day, rows: [] });
+          return null; // pas (encore) de rapport
+        }
+        if (!r.ok) return [];
         try {
           const ds = new DecompressionStream("gzip");
           const text = await new Response((r.body as ReadableStream<Uint8Array>).pipeThrough(ds)).text();
-          return { bucket: d.bucket, rows: parseSales(text) };
-        } catch { return { bucket: d.bucket, rows: [] }; }
+          const rows = parseSales(text);
+          if (end <= yIso) toStore.push({ vendor_number: vendorNumber, report_type: k.type, day: k.day, rows });
+          return rows;
+        } catch { return []; }
       };
 
       // Bounded concurrency so a year of reports doesn't hammer Apple at once.
@@ -1022,46 +1133,35 @@ Deno.serve(async (req: Request) => {
         await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
         return out;
       };
+      const fetchReport = async (d: Desc): Promise<{ bucket: string; rows: SaleRow[] }> => {
+        const rows = await fetchOne(d.frequency, d.reportDate, periodEnd(d));
+        if (rows !== null) return { bucket: d.bucket, rows };
+        // Rapport hebdo ou mensuel pas encore publié : on lit ses jours.
+        if (d.frequency !== "DAILY" && d.days && addIso(periodEnd(d), 40) > yIso) {
+          const parts = await mapPool(d.days, 10, (day) => fetchOne("DAILY", day, day));
+          return { bucket: d.bucket, rows: parts.flatMap((x) => x ?? []) };
+        }
+        return { bucket: d.bucket, rows: [] };
+      };
+
+      const fx = await getFx("EUR");
+      const unconverted = new Set<string>();
+      const lineValue = (row: SaleRow) => {
+        const v = toBase(row.proceeds * row.units, row.currency, fx);
+        if (v === null) { if (row.proceeds * row.units !== 0) unconverted.add(row.currency); return 0; }
+        return v;
+      };
+      const r2 = (v: number) => Math.round(v * 100) / 100;
+      // Mises à jour (types 7, 7F, 7T, F7) : ni téléchargement ni revenu, pas un produit.
+      const UPDATE_TYPES = new Set(["7", "7F", "7T", "F7"]);
 
       type CountryAgg = { downloads: number; revenue: number };
 
       // ── current window: bucketed rows + totals + per-country breakdown ──────
-      const curReports = await mapPool(descriptorsFor(start, end), 20, fetchReport);
-      const bucketMap = new Map<string, { downloads: number; revenue: number }>();
-      const countryMap: Record<string, CountryAgg> = {};
-      let totalDownloads = 0, totalRevenue = 0;
-      for (const rep of curReports) {
-        let bd = bucketMap.get(rep.bucket);
-        if (!bd) bucketMap.set(rep.bucket, bd = { downloads: 0, revenue: 0 });
-        for (const row of rep.rows) {
-          if (!keepRow(row.appleId, row.parentId)) continue;
-          const isDownload = DOWNLOAD_TYPES.has(row.type);
-          const lineRevenue = row.proceeds * row.units;
-          if (isDownload) { bd.downloads += row.units; totalDownloads += row.units; }
-          bd.revenue += lineRevenue; totalRevenue += lineRevenue;
-          if (row.country) {
-            const c = countryMap[row.country] ?? (countryMap[row.country] = { downloads: 0, revenue: 0 });
-            if (isDownload) c.downloads += row.units;
-            c.revenue += lineRevenue;
-          }
-        }
-      }
-      totalRevenue = Math.round(totalRevenue * 100) / 100;
-
-      const rows = Array.from(bucketMap.entries())
-        .sort((a, b) => a[0].localeCompare(b[0]))
-        .map(([date, v]) => ({ date, downloads: v.downloads, revenue: Math.round(v.revenue * 100) / 100 }));
-
-      const byCountry = Object.entries(countryMap)
-        .map(([code, a]) => ({ code, downloads: a.downloads, revenue: Math.round(a.revenue * 100) / 100 }))
-        .filter((c) => c.revenue !== 0 || c.downloads !== 0)
-        .sort((a, b) => b.revenue - a.revenue);
-
-      // ── comparison window (previous period, or same window one year back) ───
+      const curDescs = descriptorsFor(start, end);
+      let cmpStart: Date | null = null, cmpEnd: Date | null = null;
       const compare = body.compare ?? "prev";
-      let previous: { downloads: number; revenue: number } | null = null;
       if (compare !== "none") {
-        let cmpStart: Date, cmpEnd: Date;
         if (compare === "year") {
           cmpStart = new Date(start); cmpStart.setUTCDate(cmpStart.getUTCDate() - 365);
           cmpEnd = new Date(end); cmpEnd.setUTCDate(cmpEnd.getUTCDate() - 365);
@@ -1069,23 +1169,109 @@ Deno.serve(async (req: Request) => {
           cmpEnd = new Date(start); cmpEnd.setUTCDate(cmpEnd.getUTCDate() - 1);
           cmpStart = new Date(cmpEnd); cmpStart.setUTCDate(cmpStart.getUTCDate() - (spanDays - 1));
         }
-        const cmpReports = await mapPool(descriptorsFor(cmpStart, cmpEnd), 20, fetchReport);
+      }
+      const cmpDescs = cmpStart && cmpEnd ? descriptorsFor(cmpStart, cmpEnd) : [];
+      await loadCache([...curDescs, ...cmpDescs]);
+      const [curReports, cmpReports] = await Promise.all([
+        mapPool(curDescs, 20, fetchReport),
+        mapPool(cmpDescs, 20, fetchReport),
+      ]);
+      if (toStore.length > 0) {
+        const seen = new Set<string>();
+        const uniq = toStore.filter((x) => { const k = `${x.report_type}|${x.day}`; if (seen.has(k)) return false; seen.add(k); return true; });
+        for (let i = 0; i < uniq.length; i += 100) {
+          await supabase.from("asc_report_days").upsert(uniq.slice(i, i + 100), { onConflict: "vendor_number,report_type,day" }).then(() => {}, () => {});
+        }
+      }
+
+      const bucketMap = new Map<string, { downloads: number; revenue: number }>();
+      const countryMap: Record<string, CountryAgg> = {};
+      const currencyMap: Record<string, { units: number; proceeds: number; revenue: number | null }> = {};
+      const productMap: Record<string, { sku: string; title: string; type: string; units: number; paidUnits: number; revenue: number; seen: string }> = {};
+      let totalDownloads = 0, totalRevenue = 0;
+      for (const rep of curReports) {
+        let bd = bucketMap.get(rep.bucket);
+        if (!bd) bucketMap.set(rep.bucket, bd = { downloads: 0, revenue: 0 });
+        for (const row of rep.rows) {
+          if (!keepRow(row.appleId, row.parentId)) continue;
+          const isDownload = DOWNLOAD_TYPES.has(row.type);
+          const lineRevenue = lineValue(row);
+          if (isDownload) { bd.downloads += row.units; totalDownloads += row.units; }
+          bd.revenue += lineRevenue; totalRevenue += lineRevenue;
+          if (row.country) {
+            const c = countryMap[row.country] ?? (countryMap[row.country] = { downloads: 0, revenue: 0 });
+            if (isDownload) c.downloads += row.units;
+            c.revenue += lineRevenue;
+          }
+          if (row.proceeds !== 0 && row.currency) {
+            const cur = currencyMap[row.currency] ?? (currencyMap[row.currency] = { units: 0, proceeds: 0, revenue: 0 });
+            cur.units += row.units;
+            cur.proceeds += row.proceeds * row.units;
+            const v = toBase(row.proceeds * row.units, row.currency, fx);
+            cur.revenue = v === null || cur.revenue === null ? null : cur.revenue + v;
+          }
+          if (!UPDATE_TYPES.has(row.type) && (row.sku || row.title)) {
+            const key = row.sku || row.title;
+            const pr = productMap[key] ?? (productMap[key] = { sku: row.sku, title: row.title, type: row.type, units: 0, paidUnits: 0, revenue: 0, seen: rep.bucket });
+            pr.units += row.units; pr.revenue += lineRevenue;
+            if (row.proceeds > 0) pr.paidUnits += row.units;
+            // Le nom le plus récent (une app renommée garde son SKU).
+            if (rep.bucket > pr.seen && row.title) { pr.title = row.title; pr.seen = rep.bucket; }
+          }
+        }
+      }
+      totalRevenue = r2(totalRevenue);
+
+      let rows = Array.from(bucketMap.entries())
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([date, v]) => ({ date, downloads: v.downloads, revenue: r2(v.revenue) }));
+      // « Depuis le début » commence au premier mois avec une activité, pas il y a 5 ans.
+      let fromIso = iso(start);
+      if (range === "all") {
+        const firstIdx = rows.findIndex((r) => r.downloads !== 0 || r.revenue !== 0);
+        if (firstIdx > 0) rows = rows.slice(firstIdx);
+        if (firstIdx >= 0 && rows.length > 0) fromIso = rows[0].date.length === 7 ? `${rows[0].date}-01` : rows[0].date;
+      }
+
+      const byCountry = Object.entries(countryMap)
+        .map(([code, a]) => ({ code, downloads: a.downloads, revenue: r2(a.revenue) }))
+        .filter((c) => c.revenue !== 0 || c.downloads !== 0)
+        .sort((a, b) => b.revenue - a.revenue || b.downloads - a.downloads);
+      const byCurrency = Object.entries(currencyMap)
+        .map(([currency, a]) => ({
+          currency, units: a.units, proceeds: r2(a.proceeds),
+          revenue: a.revenue === null ? null : r2(a.revenue),
+          rate: currency === (fx?.base ?? "EUR") ? 1 : (fx?.rates[currency] ?? null),
+        }))
+        .sort((a, b) => (b.revenue ?? 0) - (a.revenue ?? 0));
+      const byProduct = Object.values(productMap)
+        .map(({ seen: _seen, ...p }) => ({ ...p, revenue: r2(p.revenue) }))
+        .filter((p) => p.units !== 0 || p.revenue !== 0)
+        .sort((a, b) => b.revenue - a.revenue || b.units - a.units);
+
+      // ── comparison window (previous period, or same window one year back) ───
+      let previous: { downloads: number; revenue: number } | null = null;
+      if (compare !== "none") {
         let d = 0, rev = 0;
         for (const rep of cmpReports) {
           for (const row of rep.rows) {
             if (!keepRow(row.appleId, row.parentId)) continue;
             if (DOWNLOAD_TYPES.has(row.type)) d += row.units;
-            rev += row.proceeds * row.units;
+            rev += lineValue(row);
           }
         }
-        previous = { downloads: d, revenue: Math.round(rev * 100) / 100 };
+        previous = { downloads: d, revenue: r2(rev) };
       }
 
       return respond({
         granularity, rangeDays: spanDays, range, compare,
-        from: iso(start), to: iso(end),
+        from: fromIso, to: iso(end),
         rows, totalDownloads, totalRevenue, previous,
-        windowDays: spanDays, byCountry,
+        windowDays: spanDays, byCountry, byCurrency, byProduct,
+        currency: fx?.base ?? "EUR",
+        fx: fx ? { source: fx.source, date: fx.date } : null,
+        unconverted: [...unconverted],
+        dataThrough: iso(end),
       });
     }
 
@@ -1297,6 +1483,7 @@ Deno.serve(async (req: Request) => {
       const TRIAL_COL = "Active Free Trial Introductory Offer Subscriptions";
       // Photo au dernier jour de la période qui a un rapport : abonnés payants, essais
       // en cours, MRR (seuls les payants comptent dans le MRR, comme RevenueCat).
+      const fx = await getFx("EUR");
       const snapshotFor = async (dates: string[]) => {
         const tail = dates.slice(-7).reverse();
         const reps = await daily(tail, "SUBSCRIPTION", SUB_VERSION);
@@ -1310,7 +1497,8 @@ Deno.serve(async (req: Request) => {
             trials += num(row[TRIAL_COL]);
             if (p <= 0) continue;
             paid += p;
-            const proceeds = num(row["Developer Proceeds"]) || num(row["Customer Price"]);
+            // Montant dans la devise du pays de l'abonné : converti avant de sommer.
+            const proceeds = toBase(num(row["Developer Proceeds"]), row["Proceeds Currency"] ?? "", fx) ?? 0;
             mrr += proceeds * monthlyFactor(row["Standard Subscription Duration"] ?? "") * p;
           }
           return { date, paid, trials, mrr: Math.round(mrr * 100) / 100 };
@@ -1392,6 +1580,7 @@ Deno.serve(async (req: Request) => {
 
       return respond({
         from, to, rangeDays: n,
+        currency: fx?.base ?? "EUR",
         snapshotDate: snap.date,
         current, previous,
         byDay: ev.byDay,
