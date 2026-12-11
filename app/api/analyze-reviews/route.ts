@@ -1,3 +1,4 @@
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import Anthropic from '@anthropic-ai/sdk';
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
   // Fetch the real reviews via the secured edge proxy (uses the user's creds).
   let reviews: { rating: number; title: string; body: string; territory: string }[] = [];
   try {
-    const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-ratings`, {
+    const r = await fetch(`${ASC_PROXY_URL}?action=get-ratings`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ appId: body.appId, limit: 50 }),

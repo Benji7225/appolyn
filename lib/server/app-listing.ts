@@ -1,3 +1,4 @@
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
@@ -32,7 +33,7 @@ export async function getAppListing(ascAppId: string, token: string): Promise<Ap
 
   // 2) Repli App Store Connect (fiche en préparation / pré-lancement)
   try {
-    const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-localizations`, {
+    const r = await fetch(`${ASC_PROXY_URL}?action=get-localizations`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ appId: ascAppId }),

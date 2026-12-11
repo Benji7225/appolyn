@@ -1,3 +1,4 @@
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import Anthropic from '@anthropic-ai/sdk';
@@ -19,7 +20,7 @@ type Msg = { role: 'user' | 'assistant'; content: string };
 // Best-effort call to the asc-proxy edge function with the user's token.
 async function edge(action: string, token: string, body: unknown): Promise<any | null> {
   try {
-    const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=${action}`, {
+    const r = await fetch(`${ASC_PROXY_URL}?action=${action}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

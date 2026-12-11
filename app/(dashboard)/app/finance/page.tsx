@@ -1,5 +1,6 @@
 'use client';
 
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 // ── Trésorerie ────────────────────────────────────────────────────────────────
 // « Quand Apple me paie, et combien ? » : calendrier fiscal Apple (versement 33 jours
 // après la fin du mois fiscal), avec le revenu réel (proceeds des rapports de ventes
@@ -58,7 +59,7 @@ export default function FinancePage() {
           const cacheKey = `payout:${m.key}:${today}`;
           const cached = getCache<{ totalRevenue?: number }>(cacheKey);
           if (cached) return [m.key, cached.totalRevenue ?? 0] as const;
-          const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-sales`, {
+          const r = await fetch(`${ASC_PROXY_URL}?action=get-sales`, {
             method: 'POST',
             headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
             // Pas d'ascAppId : Apple verse pour tout le compte. Fin plafonnée à hier côté serveur.
@@ -98,7 +99,7 @@ export default function FinancePage() {
   }
 
   return (
-    <div className="p-4 md:p-8 max-w-4xl">
+    <div className="p-4 md:p-8">
       <PageHeader title="Trésorerie" description="Quand Apple te paie, et combien. Calculé sur tes ventes réelles, pour tout ton compte développeur." />
 
       {/* Prochain versement */}
@@ -190,7 +191,7 @@ function AdvanceSection({ pendingEstimate }: { pendingEstimate: number }) {
         <Info className="h-3 w-3" /> En préparation : pas encore disponible
       </div>
       <h2 className="text-lg font-semibold tracking-tight">Avancer ta trésorerie</h2>
-      <p className="text-sm text-muted-foreground mt-1 mb-4 max-w-2xl">
+      <p className="text-sm text-muted-foreground mt-1 mb-4">
         Apple te paie 30 à 60 jours après tes ventes. À terme, un partenaire de financement pourrait avancer une partie du montant en attente, remboursé sur tes versements Apple. Rien n&apos;est actif : ce simulateur est indicatif.
       </p>
 

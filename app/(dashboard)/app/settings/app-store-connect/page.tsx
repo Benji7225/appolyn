@@ -1,5 +1,6 @@
 'use client';
 
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
@@ -97,7 +98,7 @@ export default function AppStoreConnectSettings() {
 
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=save-credentials`, {
+      const r = await fetch(`${ASC_PROXY_URL}?action=save-credentials`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${session?.access_token}`,
@@ -138,7 +139,7 @@ export default function AppStoreConnectSettings() {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const r = await fetch(
-        `${SUPABASE_URL}/functions/v1/asc-proxy?action=validate-credentials`,
+        `${ASC_PROXY_URL}?action=validate-credentials`,
         { headers: { Authorization: `Bearer ${session?.access_token}`, 'apikey': SUPABASE_ANON_KEY } }
       );
       const json = await r.json() as { valid?: boolean; status?: number; appCount?: number };

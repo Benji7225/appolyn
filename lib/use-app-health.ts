@@ -1,9 +1,10 @@
 'use client';
 
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { ASC_LOCALES } from '@/lib/aso';
-import { LAUNCH_KEYS } from '@/lib/launch-checklist';
+import { detectLaunchAuto, loadLaunchManual, launchProgress } from '@/lib/launch-auto';
 import { freshnessScore, daysSince, formatAge, ratingScore } from '@/lib/health-freshness';
 import { Globe, Star, Rocket, Swords, RefreshCw, type LucideIcon } from 'lucide-react';
 
@@ -89,16 +90,17 @@ export function useAppHealth(appId: string, ascAppId: string) {
     type R = { v: number | null | 'keep'; fact?: string };
     const fr = (n: number) => n.toLocaleString('fr-FR');
 
-    const launchP: PromiseLike<R> = supabase
-      .from('launch_checklist').select('id', { count: 'exact', head: true }).eq('app_id', appId).eq('done', true)
-      .then((r: { count: number | null }) => {
-        const n = Math.min(r.count ?? 0, LAUNCH_KEYS.length);
-        return { v: Math.round((n / LAUNCH_KEYS.length) * 100), fact: `${n} étape${n > 1 ? 's' : ''} sur ${LAUNCH_KEYS.length}` };
-      });
+    // Même calcul que la page Lancement : cochées à la main + détectées (lib/launch-auto).
+    const launchP: Promise<R> = Promise.all([loadLaunchManual(appId), detectLaunchAuto(appId, ascAppId ?? '')])
+      .then(([manual, auto]) => {
+        const { done: n, total } = launchProgress(manual, auto);
+        return { v: Math.round((n / total) * 100), fact: `${n} étape${n > 1 ? 's' : ''} sur ${total}` };
+      })
+      .catch(() => ({ v: 'keep' as const }));
 
     const coverageP: Promise<R> = (async () => {
       if (!inScope) return { v: null };
-      const r = await fetchRetry(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-localizations`, {
+      const r = await fetchRetry(`${ASC_PROXY_URL}?action=get-localizations`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ appId: ascAppId }),
@@ -124,10 +126,15 @@ export function useAppHealth(appId: string, ascAppId: string) {
         const j = await r.json() as { result?: { averageRating: number | null; ratingCount: number | null; version?: string; currentVersionReleaseDate?: string | null } | null; error?: string };
         if (!('result' in j)) return { rating: { v: 'keep' }, freshness: { v: 'keep' } };
         if (!j.result) return { rating: { v: null }, freshness: { v: null } }; // pas (encore) publique / introuvable = déterministe
-        const avg = j.result.averageRating;
+        // Note de TOUS les pays (moyenne pondérée), pas seulement des États-Unis :
+        // une app française notée en France seulement affichait « pas de note ».
+        const all = await fetch(`/api/ratings?id=${encodeURIComponent(ascAppId)}`).then((x) => x.json()).catch(() => null) as { average: number | null; count: number; byCountry: { code: string }[] } | null;
+        const avg = all ? all.average : j.result.averageRating;
+        const cnt = all ? all.count : j.result.ratingCount;
+        const where = all && all.byCountry.length === 1 ? ` (${all.byCountry[0].code})` : all && all.byCountry.length > 1 ? ` dans ${all.byCountry.length} pays` : '';
         const rating: R = avg == null
           ? { v: null }
-          : { v: ratingScore(avg), fact: `${avg.toFixed(1).replace('.', ',')}/5${j.result.ratingCount != null ? ` · ${fr(j.result.ratingCount)} notes (États-Unis)` : ''}` };
+          : { v: ratingScore(avg), fact: `${avg.toFixed(1).replace('.', ',')}/5 · ${fr(cnt ?? 0)} note${(cnt ?? 0) > 1 ? 's' : ''}${where}` };
         const days = daysSince(j.result.currentVersionReleaseDate);
         const freshness: R = days == null
           ? { v: null }

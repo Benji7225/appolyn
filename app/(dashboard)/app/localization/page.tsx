@@ -1,5 +1,6 @@
 'use client';
 
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
@@ -246,7 +247,7 @@ export default function AppStorePage() {
     setError('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-localizations`, {
+      const r = await fetch(`${ASC_PROXY_URL}?action=get-localizations`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ appId }),
@@ -333,7 +334,7 @@ export default function AppStorePage() {
         appId: ascAppId,
         localizations: [{ locale: l.locale, title: l.title, subtitle: l.subtitle, keywords: l.keywords, description: l.description, promotionalText: l.promotionalText }],
       };
-      const doPublish = () => fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=publish-localizations`, {
+      const doPublish = () => fetch(`${ASC_PROXY_URL}?action=publish-localizations`, {
         method: 'POST', headers, body: JSON.stringify(payload),
       });
 
@@ -344,7 +345,7 @@ export default function AppStorePage() {
       // version on App Store Connect, then publish into it. The dev does nothing.
       if (r.status === 409 || j.editable === false) {
         setPublishMsg({ locale, ok: true, text: 'Création d’une nouvelle version sur App Store Connect…' });
-        const cv = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=create-version`, {
+        const cv = await fetch(`${ASC_PROXY_URL}?action=create-version`, {
           method: 'POST', headers, body: JSON.stringify({ appId: ascAppId }),
         });
         const cj = await cv.json() as { created?: boolean; versionString?: string; error?: string };
@@ -391,7 +392,7 @@ export default function AppStorePage() {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const headers = { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' };
-      const send = (chunk: Loc[]) => fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=publish-localizations`, {
+      const send = (chunk: Loc[]) => fetch(`${ASC_PROXY_URL}?action=publish-localizations`, {
         method: 'POST', headers,
         body: JSON.stringify({ appId: ascAppId, localizations: chunk.map((l) => ({ locale: l.locale, title: l.title, subtitle: l.subtitle, keywords: l.keywords, description: l.description, promotionalText: l.promotionalText })) }),
       });
@@ -403,7 +404,7 @@ export default function AppStorePage() {
         if (!versionChecked && (r.status === 409 || j.editable === false)) {
           versionChecked = true;
           note = 'Nouvelle version créée automatiquement sur App Store Connect.';
-          const cv = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=create-version`, { method: 'POST', headers, body: JSON.stringify({ appId: ascAppId }) });
+          const cv = await fetch(`${ASC_PROXY_URL}?action=create-version`, { method: 'POST', headers, body: JSON.stringify({ appId: ascAppId }) });
           const cj = await cv.json() as { error?: string };
           if (cj.error) { for (const l of todo.slice(i)) failed.push({ locale: l.locale, error: `Nouvelle version impossible : ${cj.error}` }); break; }
           r = await send(chunk);
@@ -811,7 +812,7 @@ function LocaleEditor({ loc, ascAppId, aso, scoring, editable, publishing, publi
       setShots(null);
       try {
         const { data: { session } } = await supabase.auth.getSession();
-        const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-screenshots`, {
+        const r = await fetch(`${ASC_PROXY_URL}?action=get-screenshots`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
           body: JSON.stringify({ appId: ascAppId, locale: loc.locale }),

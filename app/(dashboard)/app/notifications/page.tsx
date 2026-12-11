@@ -85,14 +85,14 @@ export default function NotificationsPage() {
       ) : a === null ? (
         <div className="rounded-xl border border-border/40 bg-card p-10 text-center text-sm text-muted-foreground">Chargement…</div>
       ) : a.total === 0 ? (
-        <div className="rounded-xl border border-border/40 bg-card p-8 text-center max-w-2xl">
+        <div className="rounded-xl border border-border/40 bg-card p-8 text-center">
           <div className="w-12 h-12 rounded-2xl border border-border/40 flex items-center justify-center mx-auto mb-3"><Bell className="h-5 w-5 text-muted-foreground" /></div>
           <h3 className="text-sm font-medium mb-1">Ton taux d&apos;opt-in apparaîtra ici</h3>
           <p className="text-sm text-muted-foreground max-w-md mx-auto mb-4">Dès que ton app demande l&apos;autorisation d&apos;envoyer des notifications et remonte la réponse, tu vois ici ton taux d&apos;opt-in. Une ligne suffit après la demande :</p>
           <pre className="text-left text-[12px] bg-accent rounded-lg p-3 overflow-x-auto"><code>Appolyn.notificationOptIn(granted)</code></pre>
         </div>
       ) : (
-        <div className="space-y-4 max-w-3xl">
+        <div className="space-y-4">
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="bg-card border border-border/40 rounded-xl p-6 flex flex-col items-center justify-center text-center">
               <p className="text-xs text-muted-foreground mb-1">Taux d&apos;opt-in</p>

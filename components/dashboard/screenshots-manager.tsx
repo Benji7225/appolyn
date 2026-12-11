@@ -1,5 +1,6 @@
 'use client';
 
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useDashboard } from '@/lib/app-context';
@@ -74,7 +75,7 @@ export function ScreenshotsManager() {
     setLoading(true); setError(null); setResults({});
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-screenshots`, {
+      const r = await fetch(`${ASC_PROXY_URL}?action=get-screenshots`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ appId: ascAppId }),
@@ -219,13 +220,13 @@ export function ScreenshotsManager() {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const headers = { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' };
-      const doUpload = () => fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=upload-screenshot`, {
+      const doUpload = () => fetch(`${ASC_PROXY_URL}?action=upload-screenshot`, {
         method: 'POST', headers, body: JSON.stringify({ appId: ascAppId, locale, displayType, imageBase64: base64 }),
       });
       let r = await doUpload();
       let j = await r.json() as { ok?: boolean; editable?: boolean; error?: string };
       if ((r.status === 409 || j.editable === false) && !versionState.created) {
-        await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=create-version`, { method: 'POST', headers, body: JSON.stringify({ appId: ascAppId }) });
+        await fetch(`${ASC_PROXY_URL}?action=create-version`, { method: 'POST', headers, body: JSON.stringify({ appId: ascAppId }) });
         versionState.created = true;
         r = await doUpload(); j = await r.json();
       }

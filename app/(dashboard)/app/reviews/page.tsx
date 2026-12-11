@@ -1,5 +1,6 @@
 'use client';
 
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
@@ -97,7 +98,7 @@ export default function ReviewsPage() {
     setError('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-ratings`, {
+      const r = await fetch(`${ASC_PROXY_URL}?action=get-ratings`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${session?.access_token}`, 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ appId: app.asc_app_id, limit: 200 }),
@@ -154,7 +155,7 @@ export default function ReviewsPage() {
     setPublishing(rev.id); setReplyError((p) => ({ ...p, [rev.id]: '' }));
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=respond-review`, {
+      const r = await fetch(`${ASC_PROXY_URL}?action=respond-review`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${session?.access_token}`, 'apikey': SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ reviewId: rev.id, responseBody: text }),

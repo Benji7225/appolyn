@@ -1,5 +1,6 @@
 'use client';
 
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { useEffect, useState, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useDashboard } from '@/lib/app-context';
@@ -274,7 +275,7 @@ export default function AnalyticsPage() {
     setError('');
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-sales`, {
+      const r = await fetch(`${ASC_PROXY_URL}?action=get-sales`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ range, compare, from, to, ascAppId }),
@@ -292,7 +293,7 @@ export default function AnalyticsPage() {
   const loadSubs = async (days: number) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-subscriptions`, {
+      const r = await fetch(`${ASC_PROXY_URL}?action=get-subscriptions`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ rangeDays: Math.min(days, 90), ascAppId }),
@@ -323,7 +324,7 @@ export default function AnalyticsPage() {
     if (cached) setAppAnalytics(cached); else setAppAnalytics(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-app-analytics`, {
+      const r = await fetch(`${ASC_PROXY_URL}?action=get-app-analytics`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({ ascAppId }),

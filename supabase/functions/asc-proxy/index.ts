@@ -886,7 +886,21 @@ Deno.serve(async (req: Request) => {
       // Identifier » du rapport). Défensif : si vide ou colonne absente, on ne
       // filtre pas (= comportement compte-entier d'avant).
       const wantAppId = (body.ascAppId ?? "").trim();
-      const keepRow = (appleId: string) => !wantAppId || !appleId || appleId === wantAppId;
+      // Les lignes d'achats intégrés et d'abonnements portent l'Apple Identifier
+      // de l'achat lui-même, pas celui de l'app : elles se rattachent à l'app par
+      // « Parent Identifier » = SKU de l'app. Sans ça, le revenu des abonnements
+      // était filtré et le Revenu affichait 0 € (constaté le 11/12/2026 sur Vision :
+      // 18,49 € du 30/11 absents). On lit le SKU une fois ; en cas d'échec, on
+      // retombe sur l'ancien filtre par Apple Identifier seul.
+      let appSku = "";
+      if (wantAppId) {
+        try {
+          const r = await ascFetch(`/apps/${wantAppId}?fields[apps]=sku`, token);
+          if (r.ok) appSku = String((await r.json())?.data?.attributes?.sku ?? "").trim();
+        } catch { /* SKU illisible : filtre par Apple Identifier seul */ }
+      }
+      const keepRow = (appleId: string, parentId: string) =>
+        !wantAppId || !appleId || appleId === wantAppId || (!!appSku && parentId === appSku);
 
       // Product type identifiers that represent an app's first-time download
       // (free + paid, across device families). Updates/IAP are excluded from the
@@ -961,7 +975,7 @@ Deno.serve(async (req: Request) => {
       };
 
       // SALES SUMMARY reports share one schema across DAILY/WEEKLY/MONTHLY.
-      type SaleRow = { type: string; units: number; proceeds: number; country: string; appleId: string };
+      type SaleRow = { type: string; units: number; proceeds: number; country: string; appleId: string; parentId: string };
       const parseSales = (text: string): SaleRow[] => {
         const lines = text.split("\n").filter((l) => l.trim().length > 0);
         if (lines.length < 2) return [];
@@ -971,6 +985,7 @@ Deno.serve(async (req: Request) => {
         const iProc = headers.indexOf("Developer Proceeds");
         const iCountry = headers.indexOf("Country Code");
         const iAppleId = headers.indexOf("Apple Identifier");
+        const iParent = headers.indexOf("Parent Identifier");
         const out: SaleRow[] = [];
         for (const line of lines.slice(1)) {
           const c = line.split("\t");
@@ -980,6 +995,7 @@ Deno.serve(async (req: Request) => {
             proceeds: parseFloat((c[iProc] ?? "0").replace(",", ".")) || 0,
             country: (c[iCountry] ?? "").trim().toUpperCase(),
             appleId: iAppleId >= 0 ? (c[iAppleId] ?? "").trim() : "",
+            parentId: iParent >= 0 ? (c[iParent] ?? "").trim() : "",
           });
         }
         return out;
@@ -1018,7 +1034,7 @@ Deno.serve(async (req: Request) => {
         let bd = bucketMap.get(rep.bucket);
         if (!bd) bucketMap.set(rep.bucket, bd = { downloads: 0, revenue: 0 });
         for (const row of rep.rows) {
-          if (!keepRow(row.appleId)) continue;
+          if (!keepRow(row.appleId, row.parentId)) continue;
           const isDownload = DOWNLOAD_TYPES.has(row.type);
           const lineRevenue = row.proceeds * row.units;
           if (isDownload) { bd.downloads += row.units; totalDownloads += row.units; }
@@ -1057,7 +1073,7 @@ Deno.serve(async (req: Request) => {
         let d = 0, rev = 0;
         for (const rep of cmpReports) {
           for (const row of rep.rows) {
-            if (!keepRow(row.appleId)) continue;
+            if (!keepRow(row.appleId, row.parentId)) continue;
             if (DOWNLOAD_TYPES.has(row.type)) d += row.units;
             rev += row.proceeds * row.units;
           }
@@ -1172,29 +1188,37 @@ Deno.serve(async (req: Request) => {
     // and the previous one (for deltas). Empty until the app has subscribers; no
     // value is ever fabricated.
     if (action === "get-subscriptions") {
+      // 11/12/2026 : refait. Avant : 30 jours max glissants, 3 événements seulement
+      // (essais et conversions d'essai jamais comptés, abonnés « nouveaux » à 0 alors que
+      // Vision avait converti un essai le 30/11), lignes de toutes les apps du compte
+      // (colonne « App Apple ID » jamais lue). Maintenant : la même période que les
+      // ventes (from/to), tous les événements utiles, une série par jour, et chaque
+      // rapport quotidien déjà lu gardé dans `asc_report_days` (il ne change plus).
       const vendorNumber = (credRow.vendor_number ?? "").trim();
       if (!vendorNumber) {
         return respond({ error: "Ajoute ton numéro de vendeur dans les réglages pour charger les abonnements." }, 400);
       }
-      const body = await req.json().catch(() => ({})) as { rangeDays?: number; ascAppId?: string };
-      const rangeDays = Math.min(Math.max(body.rangeDays ?? 30, 1), 90);
+      const body = await req.json().catch(() => ({})) as { rangeDays?: number; ascAppId?: string; from?: string; to?: string };
       const SUB_VERSION = "1_4", EVT_VERSION = "1_4";
+      const isDay = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+      const addDays = (day: string, n: number) => { const d = new Date(day + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+      const yesterday = addDays(new Date().toISOString().slice(0, 10), -1);
+      let to = isDay(body.to) ? body.to! : yesterday;
+      if (to > yesterday) to = yesterday;
+      let from = isDay(body.from) ? body.from! : addDays(to, -(Math.min(Math.max(body.rangeDays ?? 30, 1), 400) - 1));
+      if (from > to) from = to;
+      // Plafond : 400 jours (un rapport par jour chez Apple, pas de rapport mensuel).
+      if (addDays(from, 400) < to) from = addDays(to, -399);
+      const curDates: string[] = []; for (let d = from; d <= to; d = addDays(d, 1)) curDates.push(d);
+      const n = curDates.length;
+      const prevDates: string[] = []; for (let i = n; i >= 1; i--) prevDates.push(addDays(from, -i));
 
-      // Filtre PAR APP : ne garder que les lignes de cette app (colonne « App Apple
-      // Identifier »). Défensif : si vide ou colonne absente, on ne filtre pas (= compte entier).
       const wantAppId = (body.ascAppId ?? "").trim();
       const keepSubRow = (row: Record<string, string>): boolean => {
         if (!wantAppId) return true;
-        const id = (row["App Apple Identifier"] ?? row["Apple Identifier"] ?? "").trim();
+        const id = (row["App Apple ID"] ?? row["App Apple Identifier"] ?? row["Apple Identifier"] ?? "").trim();
         return !id || id === wantAppId;
       };
-
-      const dayStr = (offset: number) => {
-        const d = new Date(); d.setUTCDate(d.getUTCDate() - offset);
-        return d.toISOString().slice(0, 10);
-      };
-      const curDates: string[] = []; for (let i = 1; i <= rangeDays; i++) curDates.push(dayStr(i));
-      const prevDates: string[] = []; for (let i = rangeDays + 1; i <= 2 * rangeDays; i++) prevDates.push(dayStr(i));
 
       const parseTsv = (text: string): Record<string, string>[] => {
         const lines = text.split("\n").filter((l) => l.trim().length > 0);
@@ -1207,20 +1231,55 @@ Deno.serve(async (req: Request) => {
           return row;
         });
       };
-      const fetchReport = async (date: string, reportType: string, version: string): Promise<Record<string, string>[]> => {
+      const KEEP_COLS: Record<string, string[]> = {
+        SUBSCRIPTION_EVENT: ["Event", "Event Date", "Quantity", "App Apple ID", "App Apple Identifier", "Apple Identifier", "Country", "Subscription Offer Type", "Standard Subscription Duration", "Subscription Name"],
+        SUBSCRIPTION: ["App Apple ID", "App Apple Identifier", "Apple Identifier", "Developer Proceeds", "Customer Price", "Proceeds Currency", "Standard Subscription Duration", "Active Standard Price Subscriptions", "Active Free Trial Introductory Offer Subscriptions", "Active Pay Up Front Introductory Offer Subscriptions", "Active Pay As You Go Introductory Offer Subscriptions"],
+      };
+      const slim = (rows: Record<string, string>[], type: string) =>
+        rows.map((r) => Object.fromEntries(KEEP_COLS[type].filter((k) => r[k] != null && r[k] !== "").map((k) => [k, r[k]])));
+      const fetchReport = async (date: string, reportType: string, version: string): Promise<{ ok: boolean; rows: Record<string, string>[] }> => {
         const r = await ascFetch(
           `/salesReports?filter[frequency]=DAILY&filter[reportDate]=${date}&filter[reportType]=${reportType}&filter[reportSubType]=SUMMARY&filter[vendorNumber]=${vendorNumber}&filter[version]=${version}`,
           token, { headers: { Accept: "application/a-gzip" } },
         );
-        if (!r.ok) return [];
+        // 404 = pas de rapport ce jour-là (aucune activité) : c'est une réponse définitive.
+        if (r.status === 404) return { ok: true, rows: [] };
+        if (!r.ok) return { ok: false, rows: [] };
         try {
           const ds = new DecompressionStream("gzip");
           const text = await new Response((r.body as ReadableStream<Uint8Array>).pipeThrough(ds)).text();
-          return parseTsv(text);
-        } catch { return []; }
+          return { ok: true, rows: slim(parseTsv(text), reportType) };
+        } catch { return { ok: false, rows: [] }; }
+      };
+      // Rapports quotidiens par jour, depuis le cache puis Apple (10 en parallèle).
+      const stable = addDays(yesterday, -3); // au-delà, Apple ne republie plus le jour
+      const daily = async (dates: string[], reportType: string, version: string) => {
+        const out = new Map<string, Record<string, string>[]>();
+        if (dates.length === 0) return out;
+        try {
+          for (let i = 0; i < dates.length; i += 200) {
+            const { data } = await supabase.from("asc_report_days").select("day, rows")
+              .eq("vendor_number", vendorNumber).eq("report_type", reportType).in("day", dates.slice(i, i + 200));
+            for (const c of (data ?? []) as { day: string; rows: Record<string, string>[] }[]) out.set(c.day, c.rows ?? []);
+          }
+        } catch { /* pas de table : sans cache */ }
+        const missing = dates.filter((d) => !out.has(d));
+        const fresh: { vendor_number: string; report_type: string; day: string; rows: unknown }[] = [];
+        for (let i = 0; i < missing.length; i += 10) {
+          const batch = missing.slice(i, i + 10);
+          const res = await Promise.all(batch.map((d) => fetchReport(d, reportType, version).catch(() => ({ ok: false, rows: [] as Record<string, string>[] }))));
+          res.forEach((r, k) => {
+            out.set(batch[k], r.rows);
+            if (r.ok && batch[k] <= stable) fresh.push({ vendor_number: vendorNumber, report_type: reportType, day: batch[k], rows: r.rows });
+          });
+        }
+        if (fresh.length > 0) {
+          await supabase.from("asc_report_days").upsert(fresh, { onConflict: "vendor_number,report_type,day" }).then(() => {}, () => {});
+        }
+        return out;
       };
 
-      const num = (s: string | undefined) => { const n = parseFloat((s ?? "").replace(",", ".")); return Number.isFinite(n) ? n : 0; };
+      const num = (s: string | undefined) => { const v = parseFloat((s ?? "").replace(",", ".")); return Number.isFinite(v) ? v : 0; };
       const monthlyFactor = (duration: string): number => {
         const d = (duration || "").toLowerCase();
         if (d.includes("year")) return 1 / 12;
@@ -1232,70 +1291,101 @@ Deno.serve(async (req: Request) => {
         if (d.includes("day")) return 30;
         return 1;
       };
-      const ACTIVE_COLS = [
-        "Active Standard Price Subscriptions",
-        "Active Free Trial Introductory Offer Subscriptions",
-        "Active Pay Up Front Introductory Offer Subscriptions",
-        "Active Pay As You Go Introductory Offer Subscriptions",
-      ];
-      // Most recent day in the list that actually has rows = current active picture.
-      const snapshotFor = async (dates: string[]): Promise<{ active: number; mrr: number }> => {
-        for (const date of dates) {
-          const rows = await fetchReport(date, "SUBSCRIPTION", SUB_VERSION);
+      const PAID_COLS = ["Active Standard Price Subscriptions", "Active Pay Up Front Introductory Offer Subscriptions", "Active Pay As You Go Introductory Offer Subscriptions"];
+      const TRIAL_COL = "Active Free Trial Introductory Offer Subscriptions";
+      // Photo au dernier jour de la période qui a un rapport : abonnés payants, essais
+      // en cours, MRR (seuls les payants comptent dans le MRR, comme RevenueCat).
+      const snapshotFor = async (dates: string[]) => {
+        const tail = dates.slice(-7).reverse();
+        const reps = await daily(tail, "SUBSCRIPTION", SUB_VERSION);
+        for (const date of tail) {
+          const rows = reps.get(date) ?? [];
           if (rows.length === 0) continue;
-          let active = 0, mrr = 0;
+          let paid = 0, trials = 0, mrr = 0;
           for (const row of rows) {
             if (!keepSubRow(row)) continue;
-            const count = ACTIVE_COLS.reduce((s, c) => s + num(row[c]), 0);
-            if (count <= 0) continue;
-            active += count;
+            const p = PAID_COLS.reduce((s, c) => s + num(row[c]), 0);
+            trials += num(row[TRIAL_COL]);
+            if (p <= 0) continue;
+            paid += p;
             const proceeds = num(row["Developer Proceeds"]) || num(row["Customer Price"]);
-            mrr += proceeds * monthlyFactor(row["Standard Subscription Duration"] ?? "") * count;
+            mrr += proceeds * monthlyFactor(row["Standard Subscription Duration"] ?? "") * p;
           }
-          return { active, mrr: Math.round(mrr * 100) / 100 };
+          return { date, paid, trials, mrr: Math.round(mrr * 100) / 100 };
         }
-        return { active: 0, mrr: 0 };
+        return { date: null as string | null, paid: 0, trials: 0, mrr: 0 };
       };
-      const eventsFor = async (dates: string[]): Promise<{ subscribe: number; renew: number; cancel: number }> => {
-        const totals = { subscribe: 0, renew: 0, cancel: 0 };
-        const reports = await Promise.all(dates.map((d) => fetchReport(d, "SUBSCRIPTION_EVENT", EVT_VERSION)));
-        for (const rows of reports) {
-          for (const row of rows) {
+      type Ev = { trials: number; conversions: number; newPaid: number; renewals: number; cancellations: number; trialCancellations: number; billingIssues: number; offerCodes: number; refunds: number };
+      const zero = (): Ev => ({ trials: 0, conversions: 0, newPaid: 0, renewals: 0, cancellations: 0, trialCancellations: 0, billingIssues: 0, offerCodes: 0, refunds: 0 });
+      const classify = (event: string): keyof Ev | null => {
+        const e = event.toLowerCase();
+        if (e === "start introductory offer" || e === "start free trial") return "trials";
+        if (e === "paid subscription from introductory offer") return "conversions";
+        if (e === "subscribe") return "newPaid";
+        if (e === "renew" || e === "renewal from billing retry") return "renewals";
+        if (e === "cancel" || e === "canceled from billing retry") return "cancellations";
+        if (e.startsWith("billing retry")) return "billingIssues";
+        if (e === "start offer code" || e === "start promotional offer") return "offerCodes";
+        if (e.startsWith("refund")) return "refunds";
+        return null;
+      };
+      const eventsFor = async (dates: string[]) => {
+        const totals = zero();
+        const byDay: Record<string, Ev> = {};
+        const reps = await daily(dates, "SUBSCRIPTION_EVENT", EVT_VERSION);
+        for (const date of dates) {
+          for (const row of reps.get(date) ?? []) {
             if (!keepSubRow(row)) continue;
-            const event = (row["Event"] ?? "").toLowerCase();
+            let k = classify(row["Event"] ?? "");
+            if (!k) continue;
+            // Une annulation pendant l'essai (ou un paiement refusé à sa fin) n'est pas
+            // un abonné payant perdu : RevenueCat les sépare, nous aussi.
+            if (k === "cancellations" && /free trial/i.test(row["Subscription Offer Type"] ?? "")) k = "trialCancellations";
             const qty = num(row["Quantity"]) || 1;
-            if (event === "subscribe") totals.subscribe += qty;
-            else if (event === "renew") totals.renew += qty;
-            else if (event === "cancel") totals.cancel += qty;
+            const day = date;
+            totals[k] += qty;
+            (byDay[day] ?? (byDay[day] = zero()))[k] += qty;
           }
         }
-        return totals;
+        // Un essai converti est aussi un nouvel abonné payant.
+        totals.newPaid += totals.conversions;
+        for (const v of Object.values(byDay)) v.newPaid += v.conversions;
+        return { totals, byDay };
       };
 
       const [snap, prevSnap, ev, prevEv] = await Promise.all([
         snapshotFor(curDates), snapshotFor(prevDates), eventsFor(curDates), eventsFor(prevDates),
       ]);
-
-      const renewalRate = (ev.renew + ev.cancel) > 0 ? Math.round((ev.renew / (ev.renew + ev.cancel)) * 100) : null;
-      const prevRenewalRate = (prevEv.renew + prevEv.cancel) > 0 ? Math.round((prevEv.renew / (prevEv.renew + prevEv.cancel)) * 100) : null;
-      const churnRate = snap.active > 0 ? Math.round((ev.cancel / snap.active) * 100) : null;
-      const prevChurnRate = prevSnap.active > 0 ? Math.round((prevEv.cancel / prevSnap.active) * 100) : null;
-
-      const pack = (s: { active: number; mrr: number }, e: { subscribe: number; renew: number; cancel: number }, rr: number | null, ch: number | null) => ({
-        activeSubscribers: s.active,
+      const rate = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 1000) / 10 : null);
+      const pack = (s: { paid: number; trials: number; mrr: number }, e: Ev) => ({
+        activeSubscribers: s.paid,
+        activeTrials: s.trials,
         mrr: s.mrr,
         arr: Math.round(s.mrr * 12 * 100) / 100,
-        newSubscribers: e.subscribe,
-        cancellations: e.cancel,
-        renewals: e.renew,
-        renewalRate: rr,
-        churnRate: ch,
+        newSubscribers: e.newPaid,
+        trialsStarted: e.trials,
+        trialConversions: e.conversions,
+        // Conversion d'essai = essais convertis / essais commencés sur la période.
+        trialConversionRate: rate(e.conversions, e.trials),
+        cancellations: e.cancellations,
+        trialCancellations: e.trialCancellations,
+        renewals: e.renewals,
+        billingIssues: e.billingIssues,
+        offerCodes: e.offerCodes,
+        refunds: e.refunds,
+        renewalRate: (e.renewals + e.cancellations) > 0 ? Math.round((e.renewals / (e.renewals + e.cancellations)) * 100) : null,
+        churnRate: null as number | null,
       });
+      const current = pack(snap, ev.totals);
+      const previous = pack(prevSnap, prevEv.totals);
+      // Résiliation (churn) façon RevenueCat : abonnés PAYANTS perdus / payants en début de période.
+      current.churnRate = prevSnap.paid > 0 ? Math.round((ev.totals.cancellations / prevSnap.paid) * 100) : null;
 
       return respond({
-        rangeDays,
-        current: pack(snap, ev, renewalRate, churnRate),
-        previous: pack(prevSnap, prevEv, prevRenewalRate, prevChurnRate),
+        from, to, rangeDays: n,
+        snapshotDate: snap.date,
+        current, previous,
+        byDay: ev.byDay,
       });
     }
 
@@ -1306,22 +1396,31 @@ Deno.serve(async (req: Request) => {
     // lancement). TRÈS DÉFENSIF : ne jette jamais, renvoie un statut structuré
     // (`pending` tant qu'il n'y a pas de données, `ready` avec les chiffres sinon).
     if (action === "get-app-analytics") {
-      const body = await req.json().catch(() => ({})) as { ascAppId?: string };
+      // 11/12/2026 : refait. Avant, on prenait les 14 PREMIERS rapports de la liste
+      // d'Apple (les plus anciens : 3 au 18 novembre pour Vision), quelle que soit la
+      // période choisie, et on retéléchargeait tout à chaque ouverture (9 s).
+      // Maintenant : la période demandée (from/to), tous les rapports quotidiens
+      // paginés et triés, téléchargés en parallèle, et chaque rapport déjà lu est gardé
+      // dans `asc_analytics_instances` (un rapport publié ne change plus).
+      const body = await req.json().catch(() => ({})) as { ascAppId?: string; from?: string; to?: string };
       const appId = (body.ascAppId ?? "").trim();
       if (!appId) return respond({ status: "pending", reason: "no-app" });
+      const isDay = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+      const dayOff = (n: number) => { const d = new Date(); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+      const to = isDay(body.to) ? body.to! : dayOff(1);
+      const from = isDay(body.from) ? body.from! : dayOff(30);
 
-      // Parse le TSV « App Store Discovery and Engagement » : somme les impressions
-      // et les vues de page produit, par jour. Best-effort (noms de colonnes variables).
+      // Parse le TSV « App Store Discovery and Engagement » : impressions et vues de
+      // page produit, par jour (colonne Date). Noms de colonnes lus dans l'en-tête.
       const parseEngagement = (text: string, fallbackDate?: string) => {
         const lines = text.split("\n").filter((l) => l.trim().length > 0);
         const days: Record<string, { impressions: number; pageViews: number }> = {};
-        let imp = 0, pv = 0;
-        if (lines.length < 2) return { imp, pv, days };
+        if (lines.length < 2) return days;
         const headers = lines[0].split("\t").map((h) => h.trim());
-        const iEvent = headers.findIndex((h) => /event/i.test(h));
-        const iCounts = headers.findIndex((h) => /count/i.test(h));
+        const iEvent = headers.findIndex((h) => /^event$/i.test(h));
+        const iCounts = headers.findIndex((h) => /^counts?$/i.test(h));
         const iDate = headers.findIndex((h) => /^date$/i.test(h));
-        if (iEvent < 0 || iCounts < 0) return { imp, pv, days };
+        if (iEvent < 0 || iCounts < 0) return days;
         for (const line of lines.slice(1)) {
           const c = line.split("\t");
           const ev = (c[iEvent] ?? "").toLowerCase();
@@ -1329,15 +1428,16 @@ Deno.serve(async (req: Request) => {
           const isImp = ev.includes("impression");
           const isPv = ev.includes("page view") || ev.includes("page_view") || ev.includes("product page");
           if (!isImp && !isPv) continue;
-          if (isImp) imp += cnt; else pv += cnt;
           const day = iDate >= 0 ? (c[iDate] ?? "").trim() : (fallbackDate ?? "");
-          if (day) { const b = days[day] ?? (days[day] = { impressions: 0, pageViews: 0 }); if (isImp) b.impressions += cnt; else b.pageViews += cnt; }
+          if (!day) continue;
+          const b = days[day] ?? (days[day] = { impressions: 0, pageViews: 0 });
+          if (isImp) b.impressions += cnt; else b.pageViews += cnt;
         }
-        return { imp, pv, days };
+        return days;
       };
 
       try {
-        // 1) Trouver (ou créer) la requête de rapport ONGOING pour cette app.
+        // 1) La requête de rapport ONGOING de l'app (créée si absente).
         let requestId: string | null = null;
         const reqList = await ascFetch(`/apps/${appId}/analyticsReportRequests?limit=50`, token);
         if (reqList.ok) {
@@ -1350,47 +1450,103 @@ Deno.serve(async (req: Request) => {
             method: "POST",
             body: JSON.stringify({ data: { type: "analyticsReportRequests", attributes: { accessType: "ONGOING" }, relationships: { app: { data: { type: "apps", id: appId } } } } }),
           });
-          // Qu'on ait réussi à créer ou non, il n'y a pas encore de données.
           return respond({ status: "pending", reason: createRes.ok ? "report-requested" : "request-unavailable" });
         }
 
-        // 2) Le rapport « App Store Discovery and Engagement ».
+        // 2) Le rapport « App Store Discovery and Engagement » (standard de préférence).
         const repRes = await ascFetch(`/analyticsReportRequests/${requestId}/reports?filter[category]=APP_STORE_ENGAGEMENT&limit=200`, token);
         if (!repRes.ok) return respond({ status: "pending", reason: "reports-not-ready" });
         const repJson = await json<{ data?: { id: string; attributes?: { name?: string } }[] }>(repRes);
-        const report = (repJson.data ?? []).find((r) => (r.attributes?.name ?? "").toLowerCase().includes("discovery and engagement")) ?? (repJson.data ?? [])[0];
+        const reps = repJson.data ?? [];
+        const named = (s: string) => reps.find((r) => (r.attributes?.name ?? "").toLowerCase().includes(s));
+        const report = named("discovery and engagement standard") ?? named("discovery and engagement") ?? reps[0];
         if (!report) return respond({ status: "pending", reason: "no-engagement-report" });
 
-        // 3) Instances quotidiennes récentes.
-        const instRes = await ascFetch(`/analyticsReports/${report.id}/instances?filter[granularity]=DAILY&limit=30`, token);
-        if (!instRes.ok) return respond({ status: "pending", reason: "no-instances" });
-        const instJson = await json<{ data?: { id: string; attributes?: { processingDate?: string } }[] }>(instRes);
-        const instances = (instJson.data ?? []).slice(0, 14);
-        if (instances.length === 0) return respond({ status: "pending", reason: "instances-empty" });
+        // 3) TOUS les rapports quotidiens (paginés), triés par date.
+        type Inst = { id: string; attributes?: { processingDate?: string } };
+        const all: Inst[] = [];
+        let next: string | null = `/analyticsReports/${report.id}/instances?filter[granularity]=DAILY&limit=200`;
+        for (let page = 0; page < 10 && next; page++) {
+          const r = await ascFetch(next, token);
+          if (!r.ok) break;
+          const j = await json<{ data?: Inst[]; links?: { next?: string } }>(r);
+          all.push(...(j.data ?? []));
+          next = j.links?.next ? j.links.next.replace(ASC_BASE, "") : null;
+        }
+        if (all.length === 0) return respond({ status: "pending", reason: "instances-empty" });
+        const dated = all
+          .map((i) => ({ id: i.id, date: i.attributes?.processingDate ?? "" }))
+          .filter((i) => isDay(i.date))
+          .sort((a, b) => a.date.localeCompare(b.date));
+        const firstAvailable = dated[0]?.date ?? null;
+        const lastAvailable = dated[dated.length - 1]?.date ?? null;
+        // Un rapport traité le jour P contient les données du jour P (parfois P-1) :
+        // on prend une marge de 2 jours après `to`, puis on ne garde que les jours demandés.
+        const toPlus = (() => { const d = new Date(to + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 2); return d.toISOString().slice(0, 10); })();
+        const wanted = dated.filter((i) => i.date >= from && i.date <= toPlus);
 
-        // 4+5) Segments → TSV gzip → parse + agrégation.
-        let impressions = 0, pageViews = 0, parsedAny = false;
-        const byDay: Record<string, { impressions: number; pageViews: number }> = {};
-        for (const inst of instances) {
+        // 4) Rapports déjà lus = cache ; les autres sont téléchargés en parallèle.
+        const cache = new Map<string, Record<string, { impressions: number; pageViews: number }>>();
+        if (wanted.length > 0) {
+          const { data: cached } = await supabase
+            .from("asc_analytics_instances")
+            .select("instance_id, days")
+            .in("instance_id", wanted.map((w) => w.id));
+          for (const c of (cached ?? []) as { instance_id: string; days: Record<string, { impressions: number; pageViews: number }> }[]) cache.set(c.instance_id, c.days ?? {});
+        }
+        const missing = wanted.filter((w) => !cache.has(w.id));
+        const readInstance = async (inst: { id: string; date: string }) => {
+          const days: Record<string, { impressions: number; pageViews: number }> = {};
           const segRes = await ascFetch(`/analyticsReportInstances/${inst.id}/segments`, token);
-          if (!segRes.ok) continue;
+          if (!segRes.ok) return null;
           const segJson = await json<{ data?: { attributes?: { url?: string } }[] }>(segRes);
           for (const seg of segJson.data ?? []) {
-            const url = seg.attributes?.url;
-            if (!url) continue;
+            const u = seg.attributes?.url;
+            if (!u) continue;
             try {
-              const dl = await fetch(url);
+              const dl = await fetch(u);
               if (!dl.ok || !dl.body) continue;
               const ds = new DecompressionStream("gzip");
               const text = await new Response((dl.body as ReadableStream<Uint8Array>).pipeThrough(ds)).text();
-              const { imp, pv, days } = parseEngagement(text, inst.attributes?.processingDate);
-              impressions += imp; pageViews += pv; parsedAny = true;
-              for (const [d, v] of Object.entries(days)) { const b = byDay[d] ?? (byDay[d] = { impressions: 0, pageViews: 0 }); b.impressions += v.impressions; b.pageViews += v.pageViews; }
-            } catch { /* segment illisible → on saute */ }
+              for (const [d, v] of Object.entries(parseEngagement(text, inst.date))) {
+                const b = days[d] ?? (days[d] = { impressions: 0, pageViews: 0 });
+                b.impressions += v.impressions; b.pageViews += v.pageViews;
+              }
+            } catch { /* segment illisible : on saute */ }
+          }
+          return days;
+        };
+        const fresh: { instance_id: string; asc_app_id: string; processing_date: string; days: unknown }[] = [];
+        for (let i = 0; i < missing.length; i += 8) {
+          const batch = missing.slice(i, i + 8);
+          const res = await Promise.all(batch.map((m) => readInstance(m).catch(() => null)));
+          res.forEach((days, k) => {
+            if (!days) return;
+            cache.set(batch[k].id, days);
+            fresh.push({ instance_id: batch[k].id, asc_app_id: appId, processing_date: batch[k].date, days });
+          });
+        }
+        if (fresh.length > 0) {
+          // Sans la table (migration pas encore appliquée), on continue sans cache.
+          await supabase.from("asc_analytics_instances").upsert(fresh, { onConflict: "instance_id" }).then(() => {}, () => {});
+        }
+
+        // 5) Agrégation sur les jours demandés.
+        const byDay: Record<string, { impressions: number; pageViews: number }> = {};
+        for (const w of wanted) {
+          for (const [d, v] of Object.entries(cache.get(w.id) ?? {})) {
+            if (d < from || d > to) continue;
+            const b = byDay[d] ?? (byDay[d] = { impressions: 0, pageViews: 0 });
+            b.impressions += v.impressions; b.pageViews += v.pageViews;
           }
         }
-        if (!parsedAny) return respond({ status: "pending", reason: "no-data-yet" });
-        return respond({ status: "ready", impressions, pageViews, byDay });
+        let impressions = 0, pageViews = 0;
+        for (const v of Object.values(byDay)) { impressions += v.impressions; pageViews += v.pageViews; }
+        const covered = Object.keys(byDay).length;
+        if (covered === 0) {
+          return respond({ status: "ready", impressions: 0, pageViews: 0, byDay, from, to, covered: 0, firstAvailable, lastAvailable });
+        }
+        return respond({ status: "ready", impressions, pageViews, byDay, from, to, covered, firstAvailable, lastAvailable });
       } catch (_e) {
         return respond({ status: "pending", reason: "error" });
       }

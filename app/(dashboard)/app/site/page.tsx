@@ -1,5 +1,6 @@
 'use client';
 
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useDashboard } from '@/lib/app-context';
@@ -35,8 +36,8 @@ async function loadFromAsc(ascAppId: string, token?: string): Promise<Detail | n
     const headers = { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' };
     const body = JSON.stringify({ appId: ascAppId });
     const [locRes, shotRes] = await Promise.all([
-      fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-localizations`, { method: 'POST', headers, body }),
-      fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=get-screenshots`, { method: 'POST', headers, body }),
+      fetch(`${ASC_PROXY_URL}?action=get-localizations`, { method: 'POST', headers, body }),
+      fetch(`${ASC_PROXY_URL}?action=get-screenshots`, { method: 'POST', headers, body }),
     ]);
     const locJson = await locRes.json() as { localizations?: { locale: string; title?: string; subtitle?: string; description?: string }[] };
     const shotJson = await shotRes.json() as { sets?: { screenshots: { url: string | null }[] }[] };

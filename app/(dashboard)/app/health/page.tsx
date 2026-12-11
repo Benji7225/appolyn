@@ -35,7 +35,7 @@ export default function HealthPage() {
         description="Où en est ton app, en un coup d'œil, et quoi faire en premier. Le score ne compte que ce qu'on sait vraiment mesurer."
       />
 
-      <div className="space-y-4 max-w-3xl">
+      <div className="space-y-4">
         <div className="grid sm:grid-cols-2 gap-4">
           <div className="bg-card border border-border/40 rounded-xl p-6 flex flex-col items-center justify-center text-center">
             <p className="text-xs text-muted-foreground mb-1">Score de santé</p>

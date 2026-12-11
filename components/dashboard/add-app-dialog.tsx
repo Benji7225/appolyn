@@ -1,5 +1,6 @@
 'use client';
 
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
@@ -46,7 +47,7 @@ export function AddAppDialog({ onCreated }: { onCreated: () => void }) {
       if (!session) { setMode('manual'); return; }
       const [existing, r] = await Promise.all([
         supabase.from('apps').select('asc_app_id'),
-        fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=list-apps`, {
+        fetch(`${ASC_PROXY_URL}?action=list-apps`, {
           headers: { Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_ANON_KEY },
         }),
       ]);

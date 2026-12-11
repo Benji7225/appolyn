@@ -1,5 +1,6 @@
 'use client';
 
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -7,6 +8,7 @@ import { useDashboard } from '@/lib/app-context';
 import { PageHeader, EmptyState } from '@/components/dashboard/shell';
 import { getCache, setCache } from '@/lib/cache';
 import { LAUNCH_PHASES, LAUNCH_KEYS } from '@/lib/launch-checklist';
+import { detectLaunchAuto } from '@/lib/launch-auto';
 import { Rocket, CheckCircle2, Circle, ArrowRight, Smartphone, Sparkles, ChevronDown, ExternalLink, Target } from 'lucide-react';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -23,45 +25,10 @@ export default function LaunchPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [hideDone, setHideDone] = useState(false);
 
-  // Auto-détection : on coche tout seul ce qui est DÉJÀ fait, à partir de tes vraies
-  // données (fiche, captures, mots-clés, SDK, concurrents, abonnés, app publiée).
-  // Pas besoin de cocher à la main ce qu'Appolyn voit déjà.
+  // Auto-détection partagée avec le score de santé (lib/launch-auto) : une seule vérité.
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      if (!appId) { setAuto(new Set()); return; }
-      const found = new Set<string>();
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        const token = session?.access_token;
-        const headers = { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' };
-        const [kw, sdk, comp] = await Promise.all([
-          supabase.from('keyword_searches').select('id', { count: 'exact', head: true }).eq('app_id', appId),
-          supabase.from('sdk_clients').select('id', { count: 'exact', head: true }).eq('app_id', appId),
-          supabase.from('competitors').select('id', { count: 'exact', head: true }).eq('app_id', appId),
-        ]);
-        if ((kw.count ?? 0) > 0) found.add('keywords');
-        if ((sdk.count ?? 0) > 0) found.add('sdk');
-        if ((comp.count ?? 0) > 0) found.add('competitors');
-        if (ascAppId) {
-          const post = (action: string, body: object) => fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=${action}`, { method: 'POST', headers, body: JSON.stringify(body) }).then((r) => r.json()).catch(() => ({}));
-          const [loc, shot, sub, pub] = await Promise.all([
-            post('get-localizations', { appId: ascAppId }),
-            post('get-screenshots', { appId: ascAppId }),
-            post('get-subscriptions', { ascAppId, rangeDays: 30 }),
-            fetch(`/api/itunes?action=lookup&id=${encodeURIComponent(ascAppId)}&country=us`, { headers: { Authorization: `Bearer ${token}` } }).then((r) => r.json()).catch(() => ({})),
-          ]);
-          const locs = (loc.localizations ?? []) as { title?: string; subtitle?: string; description?: string }[];
-          if (locs.length > 0) found.add('localization');
-          if (locs.some((l) => (l.title || l.subtitle || l.description))) found.add('aso_metadata');
-          const shots = (shot.sets ?? []).flatMap((s: { screenshots?: { url?: string }[] }) => s.screenshots ?? []).filter((x: { url?: string }) => x.url);
-          if (shots.length > 0) found.add('screenshots');
-          if ((sub.activeSubscribers ?? 0) > 0) found.add('pricing');
-          if (pub.result) { found.add('publish'); found.add('track'); }
-        }
-      } catch { /* l'auto-détection est un bonus, jamais bloquante */ }
-      if (!cancelled) setAuto(found);
-    })();
+    detectLaunchAuto(appId, ascAppId).then((found) => { if (!cancelled) setAuto(found); });
     return () => { cancelled = true; };
   }, [appId, ascAppId]);
 

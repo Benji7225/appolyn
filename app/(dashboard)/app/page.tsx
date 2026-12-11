@@ -1,5 +1,6 @@
 'use client';
 
+import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
@@ -49,7 +50,7 @@ type RealData = {
 };
 
 async function ascPost(action: string, body: Record<string, unknown>, token: string) {
-  const r = await fetch(`${SUPABASE_URL}/functions/v1/asc-proxy?action=${action}`, {
+  const r = await fetch(`${ASC_PROXY_URL}?action=${action}`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
@@ -216,7 +217,7 @@ export default function DashboardPage() {
       const { data: { session } } = await supabase.auth.getSession();
       const tok = session?.access_token ?? '';
 
-      const [ratings, sales] = await Promise.all([
+      const [ratings, sales, pub] = await Promise.all([
         ascPost('get-ratings', { appId: app.asc_app_id }, tok) as Promise<{
           averageRating?: number; ratingCount?: number; reviews?: Review[]; error?: string;
         }>,
@@ -224,6 +225,8 @@ export default function DashboardPage() {
           rows?: { date: string; downloads: number; revenue: number }[];
           totalDownloads?: number; totalRevenue?: number; error?: string;
         }>,
+        // Note publique tous pays confondus (App Store Connect ne la donne pas).
+        fetch(`/api/ratings?id=${encodeURIComponent(app.asc_app_id)}`).then((r) => r.json()).catch(() => null) as Promise<{ average: number | null; count: number } | null>,
       ]);
 
       if (ratings.error) {
@@ -234,8 +237,8 @@ export default function DashboardPage() {
       const next: RealData = {
         loading: false,
         error: null,
-        averageRating: ratings.averageRating ?? null,
-        ratingCount: ratings.ratingCount ?? null,
+        averageRating: pub?.average ?? ratings.averageRating ?? null,
+        ratingCount: pub ? pub.count : ratings.ratingCount ?? null,
         reviews: ratings.reviews ?? [],
         // Sales are optional (need a vendor number); a sales error is surfaced
         // as a hint, it does not block ratings/reviews.
@@ -287,7 +290,7 @@ export default function DashboardPage() {
     },
     {
       label: 'Revenu',
-      value: isLive && realData.totalRevenue > 0 ? eur(realData.totalRevenue, 0) : '—',
+      value: isLive && realData.totalRevenue > 0 ? eur(realData.totalRevenue, realData.totalRevenue < 100 ? 2 : 0) : '—',
       sub: !isLive ? 'Connecte App Store Connect' : realData.salesError ? 'Ajoute ton numéro de vendeur' : '30 derniers jours (proceeds)',
       live: isLive && !realData.salesError,
       series: seriesRev,
@@ -296,7 +299,7 @@ export default function DashboardPage() {
     {
       label: 'Note',
       value: isLive && realData.averageRating != null ? realData.averageRating.toFixed(1) : '—',
-      sub: isLive && realData.ratingCount != null ? `${realData.ratingCount.toLocaleString('fr-FR')} notes` : 'Connecte App Store Connect',
+      sub: !isLive ? 'Connecte App Store Connect' : realData.ratingCount ? `${realData.ratingCount.toLocaleString('fr-FR')} note${realData.ratingCount > 1 ? 's' : ''}, tous pays` : realData.loading ? '' : 'Aucune note pour l\'instant',
       live: isLive && realData.averageRating != null,
     },
     {
