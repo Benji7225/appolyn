@@ -1,19 +1,24 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import { supabase } from '@/lib/supabase';
 import { useDashboard } from '@/lib/app-context';
 import { getCache, setCache } from '@/lib/cache';
-import { PageHeader, EmptyState } from '@/components/dashboard/shell';
+import { PageHeader, EmptyState, SkeletonBlock, SkeletonStats } from '@/components/dashboard/shell';
 import { MetricRing } from '@/components/dashboard/metric-ring';
-import { buildTimeline, reviewVelocity, timelineToText, KIND_LABEL, type ChangeEvent } from '@/lib/competitor-changes';
-import { Swords, Plus, RefreshCw, Star, Heart, ArrowUpRight, Search, X, ChevronDown, Sparkles, Target, Lightbulb, Check, Copy, TrendingUp } from 'lucide-react';
+import {
+  buildTimeline, confirmImageChange, imagePairKey, imagePairs, mergeEvents, reviewVelocity, updatesIn, versionEvents,
+  type ChangeEvent, type ImagePair, type ChangeKind, type ChangeSide, type SnapLike,
+} from '@/lib/competitor-changes';
+import type { StorePage, StoreSimilar } from '@/lib/server/app-store-page';
+import { CompetitorTimeline, BeforeAfterSheet, groupEvents, type TimelineApp } from '@/components/dashboard/competitor-timeline';
+import { CompareTable, SuggestedCompetitors, type CompareColumn } from '@/components/dashboard/competitor-compare';
+import { MAIN_STOREFRONTS, countryName as countryNameFr, flagEmoji as flagFr } from '@/lib/countries-fr';
+import { Swords, Plus, RefreshCw, Star, Heart, ArrowUpRight, Search, X, ChevronDown, Sparkles, Target, Lightbulb, Check, TrendingUp } from 'lucide-react';
 
 // New tables aren't in the generated Database types yet; use an untyped view.
 const db = supabase as unknown as { from: (t: string) => any };
-
-const SEARCH_COUNTRY = 'us'; // default store for the name search
 
 // App Store countries offered in the detail view (to see the localized listing).
 const COUNTRIES: { code: string; name: string }[] = [
@@ -34,7 +39,7 @@ const COUNTRY_NAMES: Record<string, string> = {
   vn: 'Vietnam', tr: 'Turquie', ae: 'Émirats', sa: 'Arabie saoudite', za: 'Afrique du Sud',
   ru: 'Russie', ua: 'Ukraine',
 };
-const countryName = (code: string) => COUNTRY_NAMES[code] ?? COUNTRIES.find((c) => c.code === code)?.name ?? code.toUpperCase();
+const countryName = (code: string) => COUNTRY_NAMES[code] ?? COUNTRIES.find((c) => c.code === code)?.name ?? countryNameFr(code);
 const flagEmoji = (code: string) =>
   /^[A-Za-z]{2}$/.test(code) ? code.toUpperCase().replace(/./g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0))) : '🏳️';
 
@@ -60,13 +65,10 @@ const fmtCompact = (n: number) => {
   if (n >= 1_000) return `${(n / 1_000).toFixed(n >= 10_000 ? 0 : 1).replace(/\.0$/, '')}k`;
   return String(Math.round(n));
 };
+const fr = (n: number) => Math.round(n).toLocaleString('fr-FR');
 
-type Snap = {
-  id: string; competitor_id: string; captured_at: string; title: string | null;
-  price: number | null; currency: string | null; average_rating: number | null;
-  rating_count: number | null; version: string | null; icon_url: string | null; screenshot_count: number | null;
-};
-type Competitor = { id: string; itunes_id: string; country: string; name: string | null };
+type Snap = SnapLike & { id: string; competitor_id: string };
+type Competitor = { id: string; itunes_id: string; country: string; name: string | null; created_at?: string };
 type ITunesResult = {
   itunesId: string; title: string; sellerName: string; genre: string; price: number; currency: string;
   averageRating: number | null; ratingCount: number | null; version: string; iconUrl: string; screenshotCount: number; url: string;
@@ -79,26 +81,37 @@ type DetailResult = ITunesResult & {
 type CompReview = { id: string; author: string; rating: number; title: string; body: string; updated: string };
 type RankedKw = { term: string; rank: number | null; difficulty: number; popularity: number };
 type GeoCountry = { code: string; ratingCount: number; rating: number | null };
-
-function fmtPrice(p: number | null, cur: string | null) {
-  if (p == null) return '—';
-  if (p === 0) return 'Gratuit';
-  return `${p} ${cur ?? ''}`.trim();
-}
-
 type Cached = { competitors: Competitor[]; snaps: Record<string, Snap[]> };
+type DbEventRow = { competitor_id: string; kind: ChangeKind; label: string; detail: string; before: ChangeSide | null; after: (ChangeSide & { notes?: string }) | null; occurred_at: string; source: 'appstore_history' | 'snapshot' };
+
+const STALE_MS = 6 * 60 * 60 * 1000;
+const SELF = 'self';
 
 export default function CompetitorsPage() {
   const { selectedApp } = useDashboard();
+  const ownId = (selectedApp?.asc_app_id ?? '').match(/\d{5,12}/)?.[0] ?? '';
   const [competitors, setCompetitors] = useState<Competitor[]>([]);
   const [snaps, setSnaps] = useState<Record<string, Snap[]>>({});
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [addingId, setAddingId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [results, setResults] = useState<ITunesResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  // Vitrine (pays) de la comparaison, des propositions et de la frise.
+  const [vitrine, setVitrine] = useState<string | null>(null);
+  const [pages, setPages] = useState<Record<string, StorePage | null>>({});
+  const inflight = useRef(new Set<string>());
+  const [dbEvents, setDbEvents] = useState<ChangeEvent[] | null>(null);
+  const [ownHistory, setOwnHistory] = useState<{ captured_on: string; count: number | null }[]>([]);
+  const [days, setDays] = useState<7 | 30 | 90>(90);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  // Comparaison des pixels pour les changements d'icône et de captures (clé imagePairKey).
+  const [imgVerdicts, setImgVerdicts] = useState<Record<string, boolean | null>>(() => getCache<Record<string, boolean | null>>('competitors:imgverdicts') ?? {});
+  const imgAsked = useRef(new Set<string>());
   // Detail sheet
   const [detailFor, setDetailFor] = useState<Competitor | null>(null);
   const [detailCountry, setDetailCountry] = useState('us');
@@ -110,17 +123,80 @@ export default function CompetitorsPage() {
   const [detailGeo, setDetailGeo] = useState<GeoCountry[]>([]);
   const [geoLoading, setGeoLoading] = useState(false);
 
+  const authHeader = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    return { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' };
+  };
+
   useEffect(() => {
+    setOpenGroup(null); setInfo(''); setError('');
     if (!selectedApp?.id) { setCompetitors([]); setSnaps({}); setLoaded(true); return; }
     const cached = getCache<Cached>(`competitors:list:${selectedApp.id}`);
     if (cached) { setCompetitors(cached.competitors); setSnaps(cached.snaps); setLoaded(true); }
-    else { setCompetitors([]); setSnaps({}); }
+    else { setCompetitors([]); setSnaps({}); setLoaded(false); }
     load(true);
+    supabase.from('rating_history').select('captured_on,count').eq('app_id', selectedApp.id).order('captured_on', { ascending: true })
+      .then(({ data }) => setOwnHistory((data ?? []) as { captured_on: string; count: number | null }[]));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedApp?.id]);
 
+  // Vitrine par défaut : le pays où ton app a le plus de notes (ton marché), sinon
+  // celui de tes concurrents, sinon les États-Unis.
+  useEffect(() => {
+    if (!selectedApp?.id) return;
+    const key = `competitors:vitrine:${selectedApp.id}`;
+    const saved = getCache<string>(key);
+    if (saved) { setVitrine(saved); return; }
+    if (!loaded) return;
+    let cancelled = false;
+    (async () => {
+      let cc = '';
+      if (ownId) {
+        try {
+          const j = await (await fetch(`/api/ratings?id=${ownId}`)).json() as { byCountry?: { code: string }[] };
+          cc = (j.byCountry?.[0]?.code ?? '').toLowerCase();
+        } catch { /* pays par défaut */ }
+      }
+      if (!cc && competitors.length) {
+        const freq: Record<string, number> = {};
+        for (const c of competitors) freq[c.country] = (freq[c.country] ?? 0) + 1;
+        cc = Object.entries(freq).sort((a, b) => b[1] - a[1])[0][0];
+      }
+      if (!cancelled) { setVitrine(cc || 'us'); setCache(key, cc || 'us'); }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedApp?.id, ownId, loaded]);
+
+  const pageKey = (id: string, cc: string) => `${id}:${cc}`;
+  const fetchPage = async (id: string, cc: string): Promise<StorePage | null> => {
+    const k = pageKey(id, cc);
+    const cached = getCache<StorePage | null>(`storepage:${k}`);
+    if (cached !== undefined) { setPages((p) => ({ ...p, [k]: cached })); return cached; }
+    if (inflight.current.has(k)) return null;
+    inflight.current.add(k);
+    let page: StorePage | null = null;
+    try {
+      const r = await fetch(`/api/store-page?id=${id}&country=${cc}`, { headers: await authHeader() });
+      const j = await r.json() as { page?: StorePage | null };
+      page = j.page ?? null;
+      if (r.ok || r.status === 404) setCache(`storepage:${k}`, page);
+    } catch { page = null; }
+    inflight.current.delete(k);
+    setPages((p) => ({ ...p, [k]: page }));
+    return page;
+  };
+
+  // Fiches App Store (ton app + chaque concurrent) de la vitrine choisie.
+  useEffect(() => {
+    if (!vitrine) return;
+    const ids = [ownId, ...competitors.map((c) => c.itunes_id)].filter(Boolean);
+    for (const id of ids) if (!(pageKey(id, vitrine) in pages)) void fetchPage(id, vitrine);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vitrine, ownId, competitors]);
+
   // Live search as you type (debounced). A URL/id resolves to one result, a name
-  // searches the store. Click "+" to add. No search button, no country picker.
+  // searches the store. Click "+" to add. No search button.
   useEffect(() => {
     const v = input.trim();
     if (!v) { setResults([]); setSearching(false); return; }
@@ -130,12 +206,17 @@ export default function CompetitorsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [input]);
 
-  const authHeader = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    return { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' };
+  const loadEvents = async (ids: string[]) => {
+    if (!ids.length) { setDbEvents([]); return; }
+    const since = new Date(Date.now() - 400 * 86400000).toISOString();
+    const r = await db.from('competitor_events').select('competitor_id,kind,label,detail,before,after,occurred_at,source').in('competitor_id', ids).gte('occurred_at', since);
+    if (r.error) { setDbEvents(null); return; } // table pas encore créée : on calcule depuis les relevés
+    setDbEvents(((r.data ?? []) as DbEventRow[]).map((e) => ({
+      competitorId: e.competitor_id, name: '', at: e.occurred_at, kind: e.kind, label: e.label, detail: e.detail,
+      before: e.before, after: e.after ? { text: e.after.text, urls: e.after.urls, pairs: e.after.pairs, items: e.after.items, changed: e.after.changed } : null,
+      notes: e.after?.notes, source: e.source,
+    })));
   };
-
-  const STALE_MS = 6 * 60 * 60 * 1000;
 
   const load = async (autoRefresh = false) => {
     if (!selectedApp?.id) { setCompetitors([]); setSnaps({}); setLoaded(true); return; }
@@ -150,11 +231,14 @@ export default function CompetitorsPage() {
     for (const s of (ss ?? []) as Snap[]) (grouped[s.competitor_id] ??= []).push(s);
     setCompetitors(list); setSnaps(grouped); setLoaded(true);
     setCache<Cached>(`competitors:list:${selectedApp.id}`, { competitors: list, snaps: grouped });
+    void loadEvents(ids);
     if (autoRefresh && list.length > 0) {
       let newest = 0;
       for (const c of list) { const t = grouped[c.id]?.[0]?.captured_at; if (t) newest = Math.max(newest, new Date(t).getTime()); }
       const anyMissing = list.some((c) => !(grouped[c.id]?.length));
-      if (anyMissing || Date.now() - newest > STALE_MS) refreshAll();
+      // La liste est passée telle quelle : l'état `competitors` n'est pas encore à jour ici
+      // (c'est ce qui faisait tourner la mise à jour sur une liste vide).
+      if (anyMissing || Date.now() - newest > STALE_MS) void refreshAll(list);
     }
   };
 
@@ -165,6 +249,7 @@ export default function CompetitorsPage() {
     return j.result as ITunesResult;
   };
 
+  // Relevé de secours côté navigateur (si la route serveur ne répond pas).
   const captureSnapshot = async (competitorId: string, res: ITunesResult) => {
     const { data: { user } } = await supabase.auth.getUser();
     await db.from('competitor_snapshots').insert({
@@ -175,45 +260,65 @@ export default function CompetitorsPage() {
     });
   };
 
-  const addByResult = async (res: ITunesResult) => {
-    setError(''); setBusy(true);
+  // Relevé complet côté serveur (instantané enrichi, changements, historique des versions).
+  const serverRefresh = async (competitorIds?: string[]) => {
+    if (!selectedApp?.id) return false;
+    try {
+      const r = await fetch('/api/competitors/refresh', { method: 'POST', headers: await authHeader(), body: JSON.stringify({ appId: selectedApp.id, competitorIds }) });
+      const j = await r.json() as { results?: { ok: boolean }[] };
+      return r.ok && (j.results ?? []).some((x) => x.ok);
+    } catch { return false; }
+  };
+
+  const refreshAll = async (list: Competitor[]) => {
+    if (!list.length) return;
+    setRefreshing(true);
+    await serverRefresh(list.map((c) => c.id));
+    await load(false);
+    setRefreshing(false);
+  };
+
+  // Ajout (recherche ou proposition) : instantané complet + import des 25 dernières
+  // versions publiées, tout de suite (MobileAction montre l'historique dès l'ajout).
+  const addCompetitor = async (itunesId: string, title: string) => {
+    const country = vitrine ?? 'us';
+    setError(''); setInfo(''); setBusy(true); setAddingId(itunesId);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       const { data: inserted, error: insErr } = await db.from('competitors')
-        .insert({ user_id: user?.id, app_id: selectedApp?.id, itunes_id: res.itunesId, country: SEARCH_COUNTRY, name: res.title })
+        .insert({ user_id: user?.id, app_id: selectedApp?.id, itunes_id: itunesId, country, name: title })
         .select().single();
-      if (insErr) { setError(insErr.message.includes('duplicate') ? 'Ce concurrent est déjà suivi pour cette app.' : insErr.message); setBusy(false); return; }
-      await captureSnapshot(inserted.id, res);
+      if (insErr) { setError(insErr.message.includes('duplicate') ? 'Ce concurrent est déjà suivi pour cette app.' : insErr.message); return; }
+      const ok = await serverRefresh([inserted.id]);
+      if (!ok) { const res = await lookup(itunesId, country); if (res) await captureSnapshot(inserted.id, res); }
       setInput(''); setResults([]);
+      const page = await fetchPage(itunesId, country);
+      if (page && page.versions.length) {
+        const oldest = page.versions[page.versions.length - 1]?.date;
+        setInfo(`${page.title} : ${page.versions.length} mise${page.versions.length > 1 ? 's' : ''} à jour importée${page.versions.length > 1 ? 's' : ''} depuis l'App Store${oldest ? ` (depuis le ${new Date(oldest).toLocaleDateString('fr-FR')})` : ''}.`);
+      }
       await load();
     } catch { setError('Ajout impossible.'); }
-    setBusy(false);
+    finally { setBusy(false); setAddingId(null); }
   };
+  const addByResult = (res: ITunesResult) => addCompetitor(res.itunesId, res.title);
+  const addSuggestion = (s: StoreSimilar) => addCompetitor(s.id, s.title);
 
   const runSearch = async (v: string) => {
     setError('');
+    const country = vitrine ?? 'us';
     try {
       if (/id\d{6,}/.test(v) || /^\d{6,}$/.test(v) || v.includes('apps.apple.com')) {
-        const res = await lookup(v, SEARCH_COUNTRY);
+        const res = await lookup(v, country);
         setResults(res ? [res] : []);
       } else {
-        const r = await fetch(`/api/itunes?action=search&term=${encodeURIComponent(v)}&country=${SEARCH_COUNTRY}`, { headers: await authHeader() });
+        const r = await fetch(`/api/itunes?action=search&term=${encodeURIComponent(v)}&country=${country}`, { headers: await authHeader() });
         const j = await r.json();
         if (j.error) { setError(j.error); setResults([]); }
         else setResults((j.results ?? []) as ITunesResult[]);
       }
     } catch { setError('Recherche impossible.'); }
     setSearching(false);
-  };
-
-  const refreshAll = async () => {
-    setRefreshing(true); setError('');
-    for (const c of competitors) {
-      const res = await lookup(c.itunes_id, c.country);
-      if (res) await captureSnapshot(c.id, res);
-    }
-    await load(false);
-    setRefreshing(false);
   };
 
   const remove = async (id: string) => {
@@ -261,82 +366,206 @@ export default function CompetitorsPage() {
 
   const openDetail = (c: Competitor) => { setDetailFor(c); loadDetail(c, c.country); loadGeo(c.itunes_id); };
 
-  const [windowDays, setWindowDays] = useState<7 | 30 | 90>(30);
-  const [copied, setCopied] = useState(false);
-  const timeline = buildTimeline(competitors, snaps, Date.now() - windowDays * 86400000);
-  const copyTimeline = async () => {
-    try { await navigator.clipboard.writeText(timelineToText(timeline)); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* presse-papiers indisponible */ }
+  // ─── Données dérivées ───────────────────────────────────────────────────────
+  const pageOf = (itunesId: string): StorePage | null | undefined => (vitrine ? pages[pageKey(itunesId, vitrine)] : undefined);
+  const ownPage = ownId ? pageOf(ownId) : null;
+  const nameOf = (c: Competitor) => pageOf(c.itunes_id)?.title ?? snaps[c.id]?.[0]?.title ?? c.name ?? c.itunes_id;
+  const iconOf = (c: Competitor) => pageOf(c.itunes_id)?.iconUrl ?? snaps[c.id]?.[0]?.icon_url ?? null;
+
+  const apps: TimelineApp[] = useMemo(() => [
+    ...(selectedApp ? [{ key: SELF, name: ownPage?.title ?? selectedApp.name, iconUrl: ownPage?.iconUrl ?? (selectedApp.icon_url || null), isSelf: true }] : []),
+    ...competitors.map((c) => ({ key: c.id, name: nameOf(c), iconUrl: iconOf(c) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [selectedApp, ownPage, competitors, pages, snaps, vitrine]);
+
+  const rawEvents = useMemo(() => {
+    const versions: ChangeEvent[] = [];
+    if (ownPage) versions.push(...versionEvents(SELF, ownPage.title, ownPage.versions));
+    for (const c of competitors) { const p = pageOf(c.itunes_id); if (p) versions.push(...versionEvents(c.id, nameOf(c), p.versions)); }
+    const fromSnaps = buildTimeline(competitors, snaps);
+    // Fiche App Store illisible pour un concurrent : ses versions viennent des relevés.
+    const fallback = competitors.filter((c) => pageOf(c.itunes_id) === null)
+      .flatMap((c) => buildTimeline([c], snaps, undefined, { includeVersion: true }).filter((e) => e.kind === 'version'));
+    return mergeEvents(versions, dbEvents ?? [], fromSnaps, fallback);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownPage, competitors, pages, snaps, dbEvents, vitrine]);
+
+  // Icône ou captures « changées » : affichées seulement quand les pixels le confirment
+  // (Apple change l'adresse des images à chaque build, même sans changement visible).
+  useEffect(() => {
+    const todo: ImagePair[] = [];
+    for (const e of rawEvents) for (const p of imagePairs(e)) {
+      const k = imagePairKey(p);
+      if (!(k in imgVerdicts) && !imgAsked.current.has(k)) { imgAsked.current.add(k); todo.push(p); }
+    }
+    if (!todo.length) return;
+    (async () => {
+      const next: Record<string, boolean | null> = {};
+      for (let i = 0; i < todo.length; i += 60) {
+        const chunk = todo.slice(i, i + 60);
+        let results: (boolean | null)[] = chunk.map(() => null);
+        try {
+          const r = await fetch('/api/image-compare', { method: 'POST', headers: await authHeader(), body: JSON.stringify({ pairs: chunk }) });
+          if (r.ok) results = ((await r.json()) as { results?: (boolean | null)[] }).results ?? results;
+        } catch { /* comparaison impossible : l'événement reste affiché */ }
+        chunk.forEach((p, j) => { next[imagePairKey(p)] = results[j] ?? null; });
+      }
+      setImgVerdicts((v) => {
+        const merged = { ...v, ...next };
+        const sure = Object.fromEntries(Object.entries(merged).filter(([, x]) => x !== null));
+        setCache('competitors:imgverdicts', sure);
+        return merged;
+      });
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rawEvents]);
+
+  const events = useMemo(() => rawEvents.flatMap((e) => {
+    const r = confirmImageChange(e, (p) => imgVerdicts[imagePairKey(p)]);
+    return r && r !== 'pending' ? [r] : [];
+  }), [rawEvents, imgVerdicts]);
+
+  const allGroups = useMemo(() => groupEvents(events.filter((e) => Date.now() - new Date(e.at).getTime() <= days * 86400000)), [events, days]);
+  const opened = openGroup ? allGroups.find((g) => g.id === openGroup) ?? null : null;
+  const siblings = opened ? allGroups.filter((g) => g.appKey === opened.appKey).slice().reverse() : [];
+  const pagesLoading = !!vitrine && [ownId, ...competitors.map((c) => c.itunes_id)].filter(Boolean).some((id) => pageOf(id) === undefined);
+  const trackedSince = competitors.map((c) => c.created_at).filter((x): x is string => !!x).sort()[0] ?? null;
+
+  const newRatings = (list: SnapLike[], country: string | null) => {
+    const v = reviewVelocity(list, 30);
+    if (!v) return null;
+    const val = `≈ +${fr(v.perDay * 30)}`;
+    const where = country && country !== vitrine ? ` · ${countryName(country)}` : '';
+    return { value: val, hint: v.spanDays > 31 ? `moyenne sur ${Math.round(v.spanDays)} j${where}` : `sur ${Math.round(v.spanDays)} j de relevés${where}` };
   };
+  const ownSnaps: SnapLike[] = ownHistory.filter((h) => h.count != null).map((h) => ({
+    captured_at: `${h.captured_on}T12:00:00Z`, rating_count: h.count, title: null, price: null, currency: null,
+    average_rating: null, version: null, icon_url: null, screenshot_count: null,
+  })).reverse();
+  const columns: CompareColumn[] = [
+    ...(selectedApp ? [{ key: SELF, name: ownPage?.title ?? selectedApp.name, iconUrl: ownPage?.iconUrl ?? (selectedApp.icon_url || null), isSelf: true,
+      page: ownId ? ownPage : null, newRatings30: newRatings(ownSnaps, null) }] : []),
+    ...competitors.map((c) => ({ key: c.id, name: nameOf(c), iconUrl: iconOf(c), page: pageOf(c.itunes_id), newRatings30: newRatings(snaps[c.id] ?? [], c.country) })),
+  ];
+  const tracked = new Set(competitors.map((c) => c.itunes_id));
+  const suggestions = (ownPage?.similar ?? []).filter((s) => s.id !== ownId);
+  const vitrineLabel = vitrine ? `${flagEmoji(vitrine)} ${countryName(vitrine)}` : '';
   const showEmpty = loaded && competitors.length === 0 && results.length === 0;
 
   return (
     <div className="p-4 md:p-8 scrollbar-macos">
       <PageHeader
         title="Concurrents"
-        description="Suis autant d'apps concurrentes que tu veux. Données réelles de l'App Store, mises à jour automatiquement, changements détectés tout seuls."
-        actions={refreshing && (
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Mise à jour...
-          </span>
+        description="Suis tes concurrents sur l'App Store : leurs mises à jour datées par Apple, leurs changements de fiche et la comparaison avec ton app."
+        actions={(
+          <>
+            {refreshing && (
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Mise à jour…
+              </span>
+            )}
+            {vitrine ? (
+              <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                Vitrine
+                <select value={vitrine} onChange={(e) => { setVitrine(e.target.value); if (selectedApp) setCache(`competitors:vitrine:${selectedApp.id}`, e.target.value); }}
+                  aria-label="Vitrine App Store" className="h-8 text-xs rounded-lg border border-border/50 bg-card px-2 text-foreground">
+                  {Array.from(new Set([vitrine, ...MAIN_STOREFRONTS])).map((cc) => <option key={cc} value={cc}>{flagFr(cc)} {countryName(cc)}</option>)}
+                </select>
+              </label>
+            ) : <span className="h-8 w-40 rounded-lg bg-muted animate-pulse" />}
+          </>
         )}
       />
 
+      {ownId && (
+        <div className="mb-4">
+          <SuggestedCompetitors items={suggestions} loading={!vitrine || ownPage === undefined} tracked={tracked} busyId={addingId} onAdd={addSuggestion} countryLabel={vitrineLabel} />
+        </div>
+      )}
+
       <AddBar input={input} setInput={setInput} searching={searching} />
       {error && <p className="text-xs text-destructive mt-3">{error}</p>}
+      {info && (
+        <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-emerald-700 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
+          <Check className="h-3.5 w-3.5 shrink-0" /> {info}
+        </p>
+      )}
       <SearchResults results={results} onPick={addByResult} busy={busy} />
 
-      {showEmpty ? (
+      {!loaded ? (
+        <div className="mt-6 space-y-4"><SkeletonBlock rows={4} /><SkeletonBlock rows={6} /></div>
+      ) : showEmpty ? (
         <div className="mt-6">
           <EmptyState
             icon={Swords}
             title="Ajoute ton premier concurrent"
-            description="Tape le nom d'une app concurrente (ou colle son lien App Store) : la recherche se fait toute seule. Clique le + pour la suivre. Appolyn prend un instantané réel et détecte les changements."
+            description="Clique le + d'une app proposée par l'App Store, ou tape le nom d'une app concurrente (ou colle son lien App Store). Ses 25 dernières mises à jour s'affichent tout de suite, puis Appolyn relève sa fiche chaque jour."
           />
         </div>
       ) : (
         <>
-        <ChangeFeed events={timeline} days={windowDays} onDays={setWindowDays} onCopy={copyTimeline} copied={copied}
-          tracked={competitors.length} noHistory={Object.values(snaps).every((l) => l.length < 2)} />
-        <div className="mt-6 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {competitors.map((c) => {
-            const list = snaps[c.id] ?? [];
-            const cur = list[0];
-            return (
-              <div
-                key={c.id}
-                onClick={() => openDetail(c)}
-                className="group relative cursor-pointer rounded-xl border border-border/50 bg-card card-pop p-4 hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200"
-              >
-                <button
-                  onClick={(e) => { e.stopPropagation(); remove(c.id); }}
-                  className="absolute top-3 right-3 transition-colors"
-                  title="Retirer de mes concurrents"
+          <div className="mt-6">
+            <CompetitorTimeline apps={apps} events={events} loading={pagesLoading} days={days} onDays={setDays} trackedSince={trackedSince} onOpen={setOpenGroup} />
+          </div>
+          <div className="mt-6">
+            <CompareTable columns={columns} countryLabel={vitrineLabel} />
+          </div>
+          <h2 className="text-sm font-semibold mt-8">Concurrents suivis <span className="text-muted-foreground font-normal">· {competitors.length}</span></h2>
+          <div className="mt-3 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {competitors.map((c) => {
+              const list = snaps[c.id] ?? [];
+              const cur = list[0];
+              const page = pageOf(c.itunes_id);
+              const u = page ? updatesIn(page.versions, 90) : null;
+              return (
+                <div
+                  key={c.id}
+                  onClick={() => openDetail(c)}
+                  className="group relative cursor-pointer rounded-xl border border-border/50 bg-card card-pop p-4 hover:border-primary/40 hover:-translate-y-0.5 transition-all duration-200 min-w-0"
                 >
-                  <Heart className="h-4 w-4 fill-rose-500 text-rose-500 hover:fill-rose-400" />
-                </button>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); remove(c.id); }}
+                    className="absolute top-3 right-3 transition-colors"
+                    title="Retirer de mes concurrents"
+                  >
+                    <Heart className="h-4 w-4 fill-rose-500 text-rose-500 hover:fill-rose-400" />
+                  </button>
 
-                <div className="flex items-center gap-3 pr-7">
-                  {cur?.icon_url
-                    ? <Image src={cur.icon_url} alt="" width={52} height={52} className="rounded-2xl shrink-0" />
-                    : <div className="w-[52px] h-[52px] rounded-2xl bg-accent shrink-0" />}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium truncate group-hover:text-primary transition-colors">{cur?.title ?? c.name ?? c.itunes_id}</p>
-                    <div className="flex items-center gap-1.5 mt-1 text-xs flex-wrap">
-                      <span className="inline-flex items-center gap-1">
-                        <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                        <span className="font-medium">{cur?.average_rating != null ? cur.average_rating.toFixed(2) : '—'}</span>
-                        <span className="text-muted-foreground">({(cur?.rating_count ?? 0).toLocaleString('fr-FR')})</span>
-                      </span>
+                  <div className="flex items-center gap-3 pr-7">
+                    {iconOf(c)
+                      ? <Image src={iconOf(c)!} alt="" width={52} height={52} className="rounded-2xl shrink-0" unoptimized />
+                      : <div className="w-[52px] h-[52px] rounded-2xl bg-accent shrink-0" />}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium truncate group-hover:text-primary transition-colors">{nameOf(c)}</p>
+                      <div className="flex items-center gap-1.5 mt-1 text-xs flex-wrap">
+                        <span className="inline-flex items-center gap-1">
+                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                          <span className="font-medium">{cur?.average_rating != null ? Number(cur.average_rating).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</span>
+                          <span className="text-muted-foreground">({(cur?.rating_count ?? 0).toLocaleString('fr-FR')} · {c.country.toUpperCase()})</span>
+                        </span>
+                      </div>
                     </div>
                   </div>
+                  {page === undefined ? (
+                    <div className="mt-3 h-3 w-48 rounded bg-muted animate-pulse" />
+                  ) : page && page.versions[0] ? (
+                    <div className="mt-3 space-y-1 text-[11px]">
+                      <p className="inline-flex items-center gap-1.5 font-medium text-primary">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> v{page.versions[0].version} · {relDay(page.versions[0].date ?? '')}
+                      </p>
+                      <p className="text-muted-foreground">{u!.count}{u!.capped ? '+' : ''} mise{u!.count > 1 ? 's' : ''} à jour en 90 j</p>
+                    </div>
+                  ) : null}
+                  <CardActivity list={list} />
                 </div>
-                <CardActivity list={list} />
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
         </>
       )}
+
+      <BeforeAfterSheet group={opened} siblings={siblings} app={opened ? apps.find((a) => a.key === opened.appKey) : undefined}
+        onNavigate={setOpenGroup} onClose={() => setOpenGroup(null)} />
 
       {detailFor && (
         <CompetitorDetail
@@ -358,91 +587,22 @@ export default function CompetitorsPage() {
 }
 
 function relDay(iso: string) {
-  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  if (!iso || Number.isNaN(Date.parse(iso))) return '';
+  const d = Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(new Date(iso).toISOString().slice(0, 10))) / 86400000);
   if (d <= 0) return "aujourd'hui";
   if (d === 1) return 'hier';
   return `il y a ${d} j`;
 }
 
-// Pastille « dernier changement » + élan en avis par jour, sous chaque concurrent.
+// Élan en nouvelles notes par jour (relevés Appolyn du pays suivi).
 function CardActivity({ list }: { list: Snap[] }) {
-  const last = buildTimeline([{ id: 'x', name: null, itunes_id: '' }], { x: list })[0];
   const v = reviewVelocity(list);
-  if (!last && !v) return <p className="mt-3 text-[11px] text-muted-foreground">Aucun changement détecté pour l&apos;instant.</p>;
+  if (!v || v.perDay <= 0) return null;
   return (
-    <div className="mt-3 space-y-1 text-[11px]">
-      {last && (
-        <p className="inline-flex items-center gap-1.5 font-medium text-primary">
-          <span className="h-1.5 w-1.5 rounded-full bg-primary" /> {last.label} · {relDay(last.at)}
-        </p>
-      )}
-      {v && v.perDay > 0 && (
-        <p className="flex items-center gap-1 text-muted-foreground">
-          <TrendingUp className="h-3 w-3" /> ≈ {v.perDay >= 10 ? Math.round(v.perDay) : v.perDay.toFixed(1).replace('.', ',')} nouvel avis/jour
-          <span className="opacity-70">(sur {Math.round(v.spanDays)} j)</span>
-        </p>
-      )}
-    </div>
-  );
-}
-
-const KIND_STYLE: Record<ChangeEvent['kind'], string> = {
-  title: 'bg-violet-500/10 text-violet-500', price: 'bg-amber-500/10 text-amber-500', version: 'bg-sky-500/10 text-sky-500',
-  screenshots: 'bg-emerald-500/10 text-emerald-500', icon: 'bg-pink-500/10 text-pink-500', rating: 'bg-rose-500/10 text-rose-500',
-};
-
-// Journal : tout ce que tes concurrents ont changé, au même endroit, sur 7, 30 ou 90 jours.
-function ChangeFeed({ events, days, onDays, onCopy, copied, tracked, noHistory }: {
-  events: ChangeEvent[]; days: 7 | 30 | 90; onDays: (d: 7 | 30 | 90) => void; onCopy: () => void; copied: boolean;
-  tracked: number; noHistory: boolean;
-}) {
-  const [all, setAll] = useState(false);
-  const shown = all ? events : events.slice(0, 8);
-  return (
-    <section className="mt-6 rounded-xl border border-border/50 bg-card p-4">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <h2 className="text-sm font-semibold">Ce qui a changé chez tes concurrents</h2>
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-lg border border-border/60 overflow-hidden text-xs">
-            {([7, 30, 90] as const).map((d) => (
-              <button key={d} onClick={() => onDays(d)}
-                className={`px-2.5 py-1 transition-colors ${days === d ? 'bg-primary text-primary-foreground' : 'hover:bg-accent/50'}`}>{d} j</button>
-            ))}
-          </div>
-          {events.length > 0 && (
-            <button onClick={onCopy} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? 'Copié' : 'Copier'}
-            </button>
-          )}
-        </div>
-      </div>
-      {events.length === 0 ? (
-        <p className="text-xs text-muted-foreground mt-3">
-          {noHistory
-            ? `Premier relevé enregistré pour ${tracked} concurrent${tracked > 1 ? 's' : ''}. Les changements (titre, prix, version, captures, icône, note) apparaîtront ici dès qu'Appolyn verra une différence : rouvre cette page de temps en temps, un relevé est pris toutes les 6 h au plus.`
-            : `Rien n'a bougé chez tes concurrents sur ${days} jours.`}
-        </p>
-      ) : (
-        <ul className="mt-3 divide-y divide-border/40">
-          {shown.map((e, i) => (
-            <li key={`${e.competitorId}-${e.at}-${e.kind}-${i}`} className="py-2 flex items-start gap-2.5 text-xs">
-              <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-medium ${KIND_STYLE[e.kind]}`}>{KIND_LABEL[e.kind]}</span>
-              <div className="min-w-0 flex-1">
-                <p className="font-medium truncate">{e.name}</p>
-                <p className="text-muted-foreground break-words">{e.label} : {e.detail}</p>
-              </div>
-              <span className="shrink-0 text-muted-foreground" title={new Date(e.at).toLocaleString('fr-FR')}>{relDay(e.at)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {events.length > 8 && (
-        <button onClick={() => setAll((v) => !v)} className="mt-2 text-xs text-primary hover:underline">
-          {all ? 'Réduire' : `Voir les ${events.length - 8} autres`}
-        </button>
-      )}
-      <p className="mt-3 text-[10px] text-muted-foreground">Date = jour où Appolyn a vu le changement, pas forcément celui de sa publication. Élan en avis/jour = évolution du nombre de notes publiques, pas des téléchargements.</p>
-    </section>
+    <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+      <TrendingUp className="h-3 w-3" /> ≈ {v.perDay >= 10 ? Math.round(v.perDay) : v.perDay.toFixed(1).replace('.', ',')} nouvelle{v.perDay >= 2 ? 's' : ''} note{v.perDay >= 2 ? 's' : ''}/jour
+      <span className="opacity-70">(sur {Math.round(v.spanDays)} j)</span>
+    </p>
   );
 }
 
@@ -454,7 +614,7 @@ function AddBar({ input, setInput, searching }: { input: string; setInput: (v: s
         value={input}
         onChange={(e) => setInput(e.target.value)}
         placeholder="Tape un nom d'app, un lien App Store ou un identifiant..."
-        className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+        className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground min-w-0"
       />
     </div>
   );
@@ -467,7 +627,7 @@ function SearchResults({ results, onPick, busy }: { results: ITunesResult[]; onP
       {results.map((res) => (
         <button key={res.itunesId} onClick={() => onPick(res)} disabled={busy}
           className="w-full flex items-center gap-3 p-3 text-left hover:bg-accent/40 transition-colors disabled:opacity-50">
-          {res.iconUrl && <Image src={res.iconUrl} alt="" width={36} height={36} className="rounded-lg shrink-0" />}
+          {res.iconUrl && <Image src={res.iconUrl} alt="" width={36} height={36} className="rounded-lg shrink-0" unoptimized />}
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium truncate">{res.title}</p>
             <p className="text-xs text-muted-foreground truncate">{res.sellerName} · {res.genre}</p>
@@ -577,14 +737,14 @@ function CompetitorDetail({ competitor, detail, reviews, keywords, geo, geoLoadi
         </div>
 
         <div className="p-5">
-          {loading && <p className="text-sm text-muted-foreground py-8 text-center">Chargement de la fiche ({countryName(country)})...</p>}
+          {loading && <div className="space-y-4" aria-label={`Chargement de la fiche (${countryName(country)})`}><SkeletonStats count={4} /><SkeletonBlock rows={4} /></div>}
           {error && <p className="text-sm text-destructive">{error}</p>}
 
           {detail && (
             <div className="space-y-5">
               {/* Key numbers (revenue/downloads are what you look at first) */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Stat label="Note" value={detail.averageRating != null ? `${detail.averageRating.toFixed(2)}★` : '—'} sub={detail.ratingCount != null ? `${detail.ratingCount.toLocaleString('fr-FR')} avis` : undefined} />
+                <Stat label="Note" value={detail.averageRating != null ? `${detail.averageRating.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}★` : '—'} sub={detail.ratingCount != null ? `${detail.ratingCount.toLocaleString('fr-FR')} notes` : undefined} />
                 <Stat label="Téléchargements estimés" value={estDl != null ? `≈ ${fmtCompact(estDl)}` : '—'} sub="environ" />
                 <Stat label="Revenus estimés" value={estRev != null ? `≈ ${fmtCompact(estRev)} ${detail.currency || ''}`.trim() : '—'} sub="environ" />
                 <Stat label="Langues" value={`${langs.length}`} sub={langs.length ? 'localisé' : undefined} />
@@ -679,7 +839,7 @@ function CompetitorDetail({ competitor, detail, reviews, keywords, geo, geoLoadi
               <div className="rounded-xl border border-border/40 bg-card p-4">
                 <h3 className="text-sm font-medium mb-3">Mots-clés où il se positionne · {countryName(country)}</h3>
                 {keywords.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Analyse en cours...</p>
+                  <p className="text-xs text-muted-foreground">Aucun mot-clé classé trouvé pour ce pays.</p>
                 ) : (
                   <div className="grid sm:grid-cols-2 sm:divide-x divide-border/40">
                     {kwCols.map((col, ci) => (
@@ -734,7 +894,7 @@ function WorldHeatmap({ geo, loading }: { geo: GeoCountry[]; loading: boolean })
         Popularité par pays estimée d&apos;après le volume d&apos;avis sur chaque App Store national (signal réel, gratuit). Ce n&apos;est pas le nombre exact de téléchargements.
       </p>
       {loading ? (
-        <p className="text-xs text-muted-foreground py-3">Analyse pays par pays...</p>
+        <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2.5 py-1" aria-busy="true">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-3 rounded bg-muted animate-pulse" />)}</div>
       ) : top.length === 0 ? (
         <p className="text-xs text-muted-foreground py-3">Pas assez de signaux publics pour estimer la répartition par pays.</p>
       ) : (
