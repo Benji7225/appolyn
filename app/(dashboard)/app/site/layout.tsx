@@ -5,12 +5,12 @@ import { PageHeader, SubNav } from '@/components/dashboard/shell';
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="p-4 md:p-8 scrollbar-macos">
-      <PageHeader title="Site" description="Le site marketing de ton app : sa page, ses pages annexes (FAQ, légales…) et ses réglages." />
+      <PageHeader title="Site" description="Le site de ton app, construit depuis sa vraie fiche App Store : tu retouches, tu vois le résultat en direct, tu publies." />
       <SubNav
         items={[
-          { href: '/app/site', label: 'Vue d\'ensemble' },
-          { href: '/app/site/pages', label: 'Pages' },
-          { href: '/app/site/settings', label: 'Réglages du site' },
+          { href: '/app/site', label: 'Éditeur' },
+          { href: '/app/site/pages', label: 'Pages annexes' },
+          { href: '/app/site/settings', label: 'Publication et domaine' },
         ]}
       />
       {children}

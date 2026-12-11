@@ -1,14 +1,13 @@
 import { ImageResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { siteTheme } from '@/lib/site-theme';
-import { frCategory, isBoilerplate } from '@/lib/site-pages';
+import { loadSite } from '@/lib/server/site-load';
+import { shotSrc } from '@/lib/site-model';
 
-// Image de PARTAGE (Open Graph) dynamique du site public d'une app : une carte
-// premium (icône + nom + accroche + note) sur la couleur de marque du dev, générée à
-// la volée. Les liens partagés (iMessage, X, Slack…) affichent alors une vraie
-// vignette soignée, pas un aperçu vide. ImageResponse vient de `next/server` (et non
-// `next/og`, absent en 13.5). Satori ne gère pas les variables CSS → on passe des
-// couleurs concrètes (hex/rgba) calculées par siteTheme().
+// Image de PARTAGE (Open Graph) du site public d'une app, tirée du MÊME modèle que la
+// page : nom court, titre (H1), couleur de l'icône, vraie capture sur un panneau de
+// couleur (la mise en scène du héros de visionbreak.app). La note n'apparaît que
+// au-dessus du seuil de preuve sociale, comme sur la page. ImageResponse vient de
+// `next/server` (pas de `next/og` en 13.5) ; Satori ne lit pas les variables CSS ni
+// le WebP : couleurs concrètes et captures en JPEG.
 
 export const runtime = 'nodejs';
 export const size = { width: 1200, height: 630 };
@@ -16,101 +15,55 @@ export const contentType = 'image/png';
 export const revalidate = 3600;
 export const alt = "Aperçu de l'app";
 
-const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
-
-const STOREFRONTS = (preferred: string) => Array.from(new Set([(preferred || 'fr').toLowerCase(), 'us', 'gb', 'de', 'fr']));
-
-type Resolved = {
-  name: string; genre: string; icon: string | null; tagline: string;
-  rating: number | null; ratingCount: number | null;
-  accent: string; accentInk: string; onAccent: string; softer: string; letter: string;
-};
-
-// 1re phrase marketing de la description (on saute le boilerplate d'abonnement/légal).
-function firstSentence(desc: string): string {
-  const paras = (desc || '').split(/\n\s*\n/).map((p) => p.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const para = paras.find((p) => !isBoilerplate(p)) ?? paras[0] ?? '';
-  const m = para.match(/^(.{20,150}?[.!?])\s/);
-  const s = (m ? m[1] : para).trim();
-  return s.length > 150 ? `${s.slice(0, 147).replace(/\s+\S*$/, '')}…` : s;
-}
-
-async function resolve(slug: string): Promise<Resolved | null> {
-  const { data } = await sb.from('published_sites')
-    .select('asc_app_id, country, content, overrides, active, status')
-    .eq('slug', slug).eq('status', 'published').maybeSingle();
-  const row = data as { asc_app_id: string; country: string; content: Record<string, unknown> | null; overrides: { title?: string; tagline?: string; description?: string; accent?: string } | null; active?: boolean } | null;
-  if (!row || row.active === false) return null;
-
-  const c = (row.content ?? {}) as Record<string, unknown>;
-  const str = (v: unknown) => (typeof v === 'string' ? v : '');
-
-  // App Store public (frais) multi-storefront, sinon la capture stockée.
-  let live: { name?: string; genre?: string; icon?: string; description?: string; rating?: number; ratingCount?: number } | null = null;
-  for (const cc of STOREFRONTS(row.country)) {
-    try {
-      const r = await fetch(`https://itunes.apple.com/lookup?id=${encodeURIComponent(row.asc_app_id)}&country=${cc}`, { next: { revalidate: 3600 } });
-      const j = await r.json() as { results?: Record<string, unknown>[] };
-      const a = (j.results ?? [])[0];
-      if (a) { live = { name: a.trackName as string, genre: a.primaryGenreName as string, icon: (a.artworkUrl512 as string) || (a.artworkUrl100 as string), description: a.description as string, rating: a.averageUserRating as number, ratingCount: a.userRatingCount as number }; break; }
-    } catch { /* store suivant */ }
-  }
-
-  const ov = row.overrides ?? {};
-  const name = ov.title?.trim() || live?.name || str(c.title) || 'App';
-  const description = ov.description?.trim() || live?.description || str(c.description);
-  const tagline = ov.tagline?.trim() || firstSentence(description);
-  const theme = siteTheme(ov.accent);
-  const rgb = theme.vars['--ac-softer']; // rgba(r,g,b,0.05)
-  return {
-    name,
-    genre: frCategory(live?.genre || str(c.genre)),
-    icon: live?.icon || str(c.artworkUrl) || str(c.iconUrl) || null,
-    tagline,
-    rating: typeof live?.rating === 'number' && live.rating > 0 ? live.rating : (typeof c.averageRating === 'number' ? c.averageRating : null),
-    ratingCount: typeof live?.ratingCount === 'number' ? live.ratingCount : (typeof c.ratingCount === 'number' ? c.ratingCount : null),
-    accent: theme.accent, accentInk: theme.accentInk, onAccent: theme.onAccent, softer: rgb,
-    letter: name.trim().charAt(0).toUpperCase() || 'A',
-  };
-}
-
 export default async function OgImage({ params }: { params: { slug: string } }) {
-  const r = await resolve(params.slug);
-  const accent = r?.accent ?? '#4f46e5';
-  const name = r?.name ?? 'App';
-  const tagline = r?.tagline ?? '';
-  const genre = r?.genre ?? '';
-  const softer = r?.softer ?? 'rgba(79,70,229,0.06)';
+  const { model: m } = await loadSite(params.slug, { reviews: false });
+  const accent = m?.theme.accent ?? '#4f46e5';
+  const raw = m?.theme.accentRaw ?? accent;
+  const name = m?.shortName ?? 'App';
+  const headline = m?.hero.headline ?? '';
+  const sub = m?.hero.subhead ?? '';
+  const shot = m?.hero.shots[0] ?? m?.sections.flatMap((s) => (s.kind === 'gallery' ? s.shots : []))[0];
+  const shotUrl = shot ? shotSrc(shot.tpl, 460).replace(/\.webp$/, '.jpg') : '';
+  const offer = m?.hero.trial || m?.hero.priceLine || '';
 
   return new ImageResponse(
     (
-      <div style={{ display: 'flex', position: 'relative', flexDirection: 'column', justifyContent: 'center', width: '100%', height: '100%', padding: 84, background: `linear-gradient(135deg, ${softer} 0%, #ffffff 58%)`, fontFamily: 'sans-serif' }}>
-        {/* Barre d'accent en haut */}
-        <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: 12, background: accent, display: 'flex' }} />
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 36 }}>
-          {r?.icon ? (
-            // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
-            <img src={r.icon} width={176} height={176} style={{ borderRadius: 40 }} />
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 176, height: 176, borderRadius: 40, background: accent, color: r?.onAccent ?? '#fff', fontSize: 92, fontWeight: 800 }}>{r?.letter ?? 'A'}</div>
-          )}
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', fontSize: 66, fontWeight: 800, color: '#0e1525', letterSpacing: -1.5 }}>{name}</div>
-            {genre ? <div style={{ display: 'flex', fontSize: 30, fontWeight: 600, color: r?.accentInk ?? accent, marginTop: 6 }}>{genre}</div> : <div style={{ display: 'flex' }} />}
+      <div style={{ display: 'flex', width: '100%', height: '100%', background: '#fafaf8', fontFamily: 'sans-serif' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', width: 700, padding: '0 0 0 76px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+            {m?.icon ? (
+              // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+              <img src={m.icon} width={72} height={72} style={{ borderRadius: 17 }} />
+            ) : (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 72, height: 72, borderRadius: 17, background: accent, color: '#fff', fontSize: 40, fontWeight: 800 }}>{name.charAt(0).toUpperCase()}</div>
+            )}
+            <div style={{ display: 'flex', fontSize: 36, fontWeight: 800, color: '#0b0d12', letterSpacing: -0.8 }}>{name}</div>
+          </div>
+          {headline ? <div style={{ display: 'flex', fontSize: 64, fontWeight: 900, color: '#0b0d12', marginTop: 34, lineHeight: 1.04, letterSpacing: -2 }}>{headline}</div> : <div style={{ display: 'flex' }} />}
+          {sub ? <div style={{ display: 'flex', fontSize: 26, color: '#5b6170', marginTop: 22, lineHeight: 1.35, maxWidth: 580 }}>{ogSub(sub)}</div> : <div style={{ display: 'flex' }} />}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginTop: 36 }}>
+            <div style={{ display: 'flex', background: '#000', color: '#fff', borderRadius: 14, padding: '14px 26px', fontSize: 24, fontWeight: 700, whiteSpace: 'nowrap' }}>Télécharger sur l&apos;App Store</div>
+            {offer ? <div style={{ display: 'flex', fontSize: 22, color: '#5b6170', fontWeight: 600 }}>{offer}</div> : <div style={{ display: 'flex' }} />}
+            {m?.hero.rating ? <div style={{ display: 'flex', fontSize: 22, color: '#0b0d12', fontWeight: 700 }}>★ {m.hero.rating.value} · {m.hero.rating.count}</div> : <div style={{ display: 'flex' }} />}
           </div>
         </div>
-
-        {tagline ? <div style={{ display: 'flex', fontSize: 38, color: '#54607a', marginTop: 44, maxWidth: 1020, lineHeight: 1.3 }}>{tagline}</div> : <div style={{ display: 'flex' }} />}
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 26, marginTop: 52 }}>
-          <div style={{ display: 'flex', background: '#000', color: '#fff', borderRadius: 16, padding: '16px 30px', fontSize: 28, fontWeight: 600 }}>Télécharger sur l&apos;App Store</div>
-          {r?.rating != null && r.rating > 0 ? (
-            <div style={{ display: 'flex', fontSize: 30, color: '#0e1525', fontWeight: 700 }}>★ {r.rating.toFixed(1)}{r.ratingCount ? ` · ${r.ratingCount.toLocaleString('fr-FR')} avis` : ''}</div>
+        <div style={{ display: 'flex', flex: 1, alignItems: 'center', justifyContent: 'center', margin: '34px 34px 34px 0', borderRadius: 40, background: `linear-gradient(160deg, ${raw} 0%, ${accent} 100%)`, overflow: 'hidden' }}>
+          {shotUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+            <img src={shotUrl} width={250} height={541} style={{ borderRadius: 30, marginTop: 120, boxShadow: '0 30px 60px rgba(0,0,0,0.35)' }} />
           ) : <div style={{ display: 'flex' }} />}
         </div>
       </div>
     ),
     { ...size },
   );
+}
+
+/** Sous-titre de l'image : coupé à la dernière phrase entière (jamais au milieu d'une phrase). */
+function ogSub(sub: string): string {
+  if (sub.length <= 120) return sub;
+  const head = sub.slice(0, 121);
+  const end = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
+  if (end > 40) return head.slice(0, end + 1);
+  return `${head.slice(0, head.lastIndexOf(' '))}…`;
 }

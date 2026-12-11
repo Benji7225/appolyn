@@ -12,6 +12,10 @@ export const config = {
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const KNOWN = new Set(['appolyn.io', 'www.appolyn.io', 'localhost', '127.0.0.1']);
+// Sous-domaine GRATUIT <identifiant>.<SITES_DOMAIN> (ex. vision.appolyn.app), comme
+// Storestand (<app>.storestand.app) ou Carrd. Inactif tant que la variable n'est pas
+// définie ET que le domaine joker n'est pas branché sur le projet Vercel.
+const SITES_DOMAIN = (process.env.NEXT_PUBLIC_SITES_DOMAIN ?? '').trim().toLowerCase();
 
 async function slugForHost(host: string): Promise<string | null> {
   try {
@@ -30,6 +34,15 @@ export async function middleware(req: NextRequest) {
   // Sur un domaine custom, les assets/sous-pages sont déjà servis en /site/<slug>/…
   // (liens absolus) → on ne re-réécrit pas, on sert tel quel.
   if (req.nextUrl.pathname.startsWith('/site/')) return NextResponse.next();
+
+  // Sous-domaine gratuit : l'identifiant est dans l'hôte, pas besoin de base.
+  if (SITES_DOMAIN && host.endsWith(`.${SITES_DOMAIN}`)) {
+    const label = host.slice(0, -(SITES_DOMAIN.length + 1));
+    if (!/^[a-z0-9-]{1,60}$/.test(label) || label === 'www') return NextResponse.next();
+    const url = req.nextUrl.clone();
+    url.pathname = `/site/${label}${url.pathname === '/' ? '' : url.pathname}`;
+    return NextResponse.rewrite(url);
+  }
 
   // On stocke le domaine SANS www ; on résout donc aussi www.monapp.com → monapp.com.
   const bare = host.replace(/^www\./, '');
