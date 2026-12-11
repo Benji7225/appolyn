@@ -3,6 +3,37 @@
 > Ce dossier est la mémoire de l'agent qui améliore Appolyn seul, chaque nuit, pendant que Benjamin s'occupe de Vision.
 > Branche de travail : `autopilote`. Créé le 18/11/2026. Lu en entier au début de CHAQUE passage.
 
+## ⛔ RÈGLE N°1 (Benjamin, 11/12/2026) : on n'invente rien, on copie le meilleur
+
+Elle passe avant tout le reste de ce fichier. Ses mots : « tu copies-colles la meilleure version de tous les concurrents,
+tu crées rien de A à Z », « pas le truc à deux balles, pas celui qui se rapproche le plus de nous : le meilleur »,
+« on a créé des pages de zéro alors qu'il suffit de prendre les pépites de chaque et de les rassembler en un seul endroit,
+et que tout soit prêt ». Le client n'a aucune expérience : il arrive, tout ce qu'il lui faut est devant lui, il ne se pose
+aucune question.
+
+Concrètement, pour chaque fonctionnalité :
+1. **Trouver qui la fait le mieux sur tout le marché.** Pas le concurrent le plus proche d'Appolyn, pas le moins cher :
+   celui que les utilisateurs apprécient le plus, dans ou hors de la niche (Shopify, Stripe, RevenueCat, Linear… tout
+   acteur de la base). Preuves : avis qui louent précisément cette fonctionnalité (G2, Capterra, Reddit, X, Product Hunt),
+   position de leader, docs, captures décrites dans des articles.
+2. **Noter comment il la fait exactement** dans `sections/<section>.md` : parcours, écrans, champs, réglages par défaut,
+   textes, états vides, ordre des étapes, avec les sources.
+3. **La reproduire fidèlement** dans Appolyn (même parcours, même logique, mêmes défauts, textes en français), adaptée
+   seulement à nos données réelles.
+4. **Rien dessiné de zéro.** Si aucun acteur ne fait une fonctionnalité, elle ne se code pas. Les pages construites de zéro
+   avant le 11/12 sont à réaligner, une par une, sur la meilleure version du marché : c'est la priorité de la rotation.
+
+La veille tient dans `concurrents/idees.md` la liste des pépites : une entrée gagnante par fonctionnalité (l'acteur, la
+preuve, comment il le fait, le lien), remplacée dès qu'on trouve mieux. Le journal du pilote produit dit toujours
+« copié de : <acteur> ».
+
+**Chantier ouvert le même jour : l'avance sur les virements de l'App Store** (« un jour passer à des systèmes de paiement
+pour être prépayé avant de recevoir les virements de l'App Store ; il y a d'autres acteurs qui le font »). La veille
+documente qui le fait et comment (financement sur revenus pour apps, avance sur les paiements Apple et Google,
+conditions, frais, partenaire financier, branchement aux données App Store Connect) dans
+`concurrents/fiches/financement-avance-app-store.md`. Appolyn ne prête jamais lui-même : toujours via un partenaire.
+Rien à coder tant que la fiche n'a pas désigné le meilleur modèle.
+
 ## La mission
 
 Benjamin relancera Appolyn dans environ 10 à 12 mois (fin 2027). Il ne veut rien avoir à faire d'ici là : pas de relecture,
@@ -78,7 +109,7 @@ Rotation dans cet ordre (une section par passage, puis on recommence au début a
 | `apps` (fiche App Store, éditeur ASO) | AppTweak, App Radar, Postback, Astro |
 | `screenshots` | AppLaunchpad, Previewed, Screenshots.pro, Picasso |
 | `analytics` | RevenueCat, Appfigures, Adapty, App Store Connect |
-| `finance` | RevenueCat, ChartMogul, Baremetrics |
+| `finance` | RevenueCat, ChartMogul, Baremetrics ; avance sur virements App Store : voir la fiche `financement-avance-app-store` |
 | `paywalls` | Superwall, RevenueCat Paywalls, Adapty |
 | `reviews` | Appbot, AppFollow, Appfigures |
 | `competitors` | Sensor Tower, Appfigures, AppTweak |
@@ -100,13 +131,14 @@ Rotation dans cet ordre (une section par passage, puis on recommence au début a
    `sections/` si elle existe.
 3. Choisir la section : la suivante dans la rotation (voir la dernière entrée du journal). Tous les 4 passages, c'est un
    passage SEO.
-4. Recherche : partir des fiches de `concurrents/` pour la section (au moins 5 acteurs), compléter sur le vrai web
+4. Recherche (règle n°1 en tête) : partir de `concurrents/idees.md` et des fiches de `concurrents/` pour la section (au moins 5 acteurs), compléter sur le vrai web
    (WebSearch, WebFetch) : comment ils l'organisent
    aujourd'hui (pages produit, docs, changelogs, captures dans les articles, avis d'utilisateurs, Reddit, X). Noter les
    sources. Ne rien inventer : si une info n'est pas trouvée, l'écrire.
-5. Écrire ou mettre à jour `sections/<section>.md` : à quoi sert la section, ce que le dev veut y faire en 30 secondes,
-   ce que font les concurrents (avec sources et date), ce qui manque chez nous, ce qu'on a décidé et pourquoi.
-6. Implémenter UNE amélioration de bout en bout (code, textes FR, états vides, erreurs, mobile). La plus utile d'abord.
+5. Écrire ou mettre à jour `sections/<section>.md` : pour chaque fonctionnalité, le meilleur acteur du marché, la preuve
+   qu'il est le plus apprécié, et comment il la fait exactement (avec sources et date) ; puis l'écart avec Appolyn.
+6. Copier UNE pépite de bout en bout (code, textes FR, états vides, erreurs, mobile), fidèlement. La plus utile d'abord,
+   et en priorité les pages construites de zéro avant le 11/12.
 7. Vérifier : `npm ci` si besoin, puis `npm run typecheck`, `npm run lint` et `npm run build`. Si le build exige des
    variables d'environnement, mettre des valeurs factices dans la commande (jamais dans un fichier commité). Si ça ne passe
    pas, réparer ; si c'est irréparable dans le passage, annuler le changement plutôt que pousser du code cassé.
