@@ -7,7 +7,16 @@
 ## ⛔ EN COURS SUR LE MAC (session de Benjamin, depuis le 11/12 au soir) : n'y touche pas
 
 Sections refaites à la main contre les vrais produits concurrents, après le verdict de Benjamin (30/100) :
-**ossature commune des pages (largeur, en-tête, chargements)**, **accueil** (`app/(dashboard)/app/page.tsx`), **analytics**, **reviews** (avis et notes), **competitors**, **finance** (trésorerie), **keywords**, **localization**, **site**, **marketing** (organique, pub, connexions, `social`), **health**, **launch**, et la fonction serveur **asc-proxy**.
+**ossature commune des pages (largeur, en-tête, chargements)**, **accueil** (`app/(dashboard)/app/page.tsx`), **analytics**, **keywords**, **localization**, **marketing** (organique, pub, connexions, `social`), **health**, **launch**, et la fonction serveur **asc-proxy**.
+Libérées le 12/12 vers 1h (refaites et poussées : 6d34c71, 98c8c7d, b403dc3) : **reviews**, **competitors**, **finance**, **site**. Tu peux y travailler, en partant de ce qui est fait (lis le code avant, ne refais pas).
+
+- ⛔ PRIORITÉ (12/12) · site · pages légales générées par questionnaire (confidentialité, conditions, mentions légales) · Storepage et Storestand (questionnaire), spec `specs/site.md` §A6 point 4 · haute
+- ⛔ PRIORITÉ (12/12) · site · page « Suppression de compte » qui suit les étapes saisies par le dev, seulement si l'app a des comptes (case du questionnaire) · AppLander (`specs/site.md` §A6 point 5) · haute
+- ⛔ PRIORITÉ (12/12) · site · `app-ads.txt` (collé par le dev) et `llms.txt` (généré) à la racine du site de chaque app · Storestand, AppLander (`specs/site.md` §A6 point 6) · haute
+- ⛔ PRIORITÉ (12/12) · site · une version par langue à partir des localisations App Store Connect (nom, sous-titre, description, captures), URL `/<langue>/`, bouton de langue, hreflang, liste des langues sans doublon · visionbreak.app (FR/EN), spec `specs/site.md` §B6 · haute
+- site · l'étape 01 de « Comment ça marche » prend un titre de 63 caractères tiré de la description : le raccourcir à 50 et choisir une capture plus juste pour l'étape 02 · visionbreak.app (étapes courtes) · moyenne
+- site · après renommage d'identifiant, la redirection 301 d'un sous-domaine doit viser le nouveau sous-domaine, pas `/site/<nouveau>` · Shopify (redirections d'URL) · moyenne
+- reviews · retirer la lecture `averageUserRating` dans asc-proxy : ces champs n'existent pas dans l'API App Store Connect (la note publique vient de l'API iTunes, déjà en place) · à faire sur le Mac (asc-proxy verrouillé) · basse
 Prends la section suivante de la rotation en dehors de cette liste. Cette liste est retirée à la main quand la session a fini.
 
 - ⛔ PRIORITÉ (vu le 11/12 sur un aperçu local avec les vraies données de Vision) · health · le pilier « Préparation au lancement » affiche 0 étape sur 26 alors que la page Lancement affiche 7/26 : `lib/use-app-health.ts` ne compte que les lignes `launch_checklist` cochées à la main, pas les étapes détectées automatiquement (`auto` dans `app/(dashboard)/app/launch/page.tsx`). Une seule source de vérité pour les deux pages · deux chiffres différents pour la même chose = produit pas pro · haute
