@@ -23,6 +23,23 @@ Concrètement, pour chaque fonctionnalité :
 4. **Rien dessiné de zéro.** Si aucun acteur ne fait une fonctionnalité, elle ne se code pas. Les pages construites de zéro
    avant le 11/12 sont à réaligner, une par une, sur la meilleure version du marché : c'est la priorité de la rotation.
 
+**On copie aussi la façon de le montrer** (ajout du 11/12, ses mots : « c'est pas que les produits en soi, c'est aussi la
+manière dont ils le mettent, comment c'est fonctionnel, il y a peut-être une animation, comment c'est visuel »). La pépite
+à copier, c'est la fonctionnalité ET sa mise en scène : où elle se trouve dans la page, la hiérarchie (ce qu'on voit en
+premier), le type de graphique, l'animation ou la transition, l'état vide, le chargement, les micro-textes, les raccourcis,
+le comportement sur mobile. Tout ça se note dans `sections/<section>.md` avec la source (captures décrites, vidéos de démo,
+docs, articles), au même titre que la fonctionnalité.
+
+**Mais un seul Appolyn** (« le but, c'est qu'on ait un truc homogène, qui fasse pro, nous, nous, nous »). On copie le
+comportement et la mise en scène, jamais la charte de l'autre : pas sa couleur, pas sa police, pas son logo. Tout se
+reconstruit avec nos briques : `components/ui` (shadcn), les couleurs et la typo de `tailwind.config.ts`, les icônes
+`lucide-react`, les animations `tailwindcss-animate`, aucune nouvelle dépendance visuelle. Chaque page a la même ossature
+(en-tête, carte « En bref », contenu, états vides, export) et les mêmes motifs : un motif qui revient dans deux sections
+(carte de chiffres, état vide, tableau exportable, graphique) devient un composant partagé, pas une copie par page.
+La charte tient dans `autopilote/CHARTE.md` : le premier passage qui la trouve absente la rédige à partir des pages
+d'Appolyn les plus abouties et des produits les plus réputés pour leur interface (Stripe, Linear, RevenueCat…), sources à
+l'appui ; ensuite chaque passage s'y conforme. **Une section qui ne ressemble pas aux autres n'est pas finie.**
+
 La veille tient dans `concurrents/idees.md` la liste des pépites : une entrée gagnante par fonctionnalité (l'acteur, la
 preuve, comment il le fait, le lien), remplacée dès qu'on trouve mieux. Le journal du pilote produit dit toujours
 « copié de : <acteur> ».
