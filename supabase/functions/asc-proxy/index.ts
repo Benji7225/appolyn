@@ -1125,6 +1125,8 @@ Deno.serve(async (req: Request) => {
             createdDate: rev.attributes.createdDate,
             reviewerNickname: rev.attributes.reviewerNickname,
             responseBody: existing?.body ?? null,
+            // État réel chez Apple : PENDING_PUBLISH (en attente) ou PUBLISHED (en ligne).
+            responseState: existing?.state ?? null,
           };
         }),
       });
