@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useDashboard } from '@/lib/app-context';
-import { EmptyState } from '@/components/dashboard/shell';
+import { EmptyState, SkeletonBlock } from '@/components/dashboard/shell';
 import { PAGE_DEFS, effectivePage, type SitePages } from '@/lib/site-pages';
 import { Globe, RefreshCw, Check, ExternalLink } from 'lucide-react';
 
@@ -75,7 +75,7 @@ export default function SitePagesEditor() {
       <p className="text-sm text-muted-foreground mb-5">Des pages prêtes à l&apos;emploi (FAQ, contact, légales), pré-remplies depuis ta fiche. Elles sont actives par défaut : relis, adapte, et désactive celles que tu ne veux pas.</p>
 
       {!loaded ? (
-        <div className="rounded-xl border border-border/40 bg-card p-10 text-center text-sm text-muted-foreground"><RefreshCw className="h-4 w-4 animate-spin inline mr-2" /> Chargement…</div>
+        <SkeletonBlock rows={4} />
       ) : !row ? (
         <div className="rounded-xl border border-border/40 bg-card p-8 text-center">
           <p className="text-sm text-muted-foreground mb-3">Tu n&apos;as pas encore publié de site pour cette app.</p>

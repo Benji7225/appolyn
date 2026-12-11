@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useDashboard } from '@/lib/app-context';
-import { PageHeader, EmptyState } from '@/components/dashboard/shell';
+import { PageHeader, EmptyState, SkeletonBlock } from '@/components/dashboard/shell';
 import { Workflow, Smartphone, TrendingDown, Sparkles, Copy, Check, Download } from 'lucide-react';
 import { funnelStepColor } from '@/lib/funnel';
 import { computeOnboardingFunnel, funnelToCsv, type FunnelStep } from '@/lib/onboarding-funnel';
@@ -115,7 +115,7 @@ export default function OnboardingPage() {
       </div>
 
       {steps === null ? (
-        <div className="rounded-xl border border-border/40 bg-card p-10 text-center text-sm text-muted-foreground">Chargement de l&apos;entonnoir…</div>
+        <SkeletonBlock rows={5} />
       ) : steps.length === 0 ? (
         <div className="rounded-xl border border-border/40 bg-card p-10 text-center">
           <div className="w-12 h-12 rounded-2xl border border-border/40 flex items-center justify-center mx-auto mb-3"><Workflow className="h-5 w-5 text-muted-foreground" /></div>

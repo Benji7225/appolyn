@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useDashboard } from '@/lib/app-context';
-import { PageHeader, EmptyState } from '@/components/dashboard/shell';
+import { PageHeader, EmptyState, SkeletonBlock } from '@/components/dashboard/shell';
 import { CreditCard, Smartphone, Eye, Sparkles, Copy, Check, Download, TrendingUp, TrendingDown, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import { aggregate, verdict, toCsv, rangeStart, MIN_VIEWERS, type PwStat, type PwEvent } from '@/lib/paywall-stats';
 import { FUNNEL_COLOR } from '@/lib/funnel';
@@ -128,7 +128,7 @@ export default function PaywallsPage() {
       {loadError && <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-500 mb-3">{loadError}</div>}
 
       {paywalls === null ? (
-        <div className="rounded-xl border border-border/40 bg-card p-10 text-center text-sm text-muted-foreground">Chargement…</div>
+        <SkeletonBlock rows={4} />
       ) : paywalls.length === 0 && days !== null && !loadError && prev.length > 0 ? (
         <div className="rounded-xl border border-border/40 bg-card p-8 text-center">
           <p className="text-sm font-medium">Aucun paywall vu sur cette période</p>

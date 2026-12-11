@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useDashboard } from '@/lib/app-context';
-import { PageHeader, EmptyState } from '@/components/dashboard/shell';
+import { PageHeader, EmptyState, SkeletonBlock } from '@/components/dashboard/shell';
 import { Bell, Smartphone, AlertTriangle, Lightbulb, Copy, Check } from 'lucide-react';
 import { analyzeOptIn, optInAdvice, type OptInAnalysis, type OptInGroup } from '@/lib/notification-optin';
 
@@ -83,7 +83,7 @@ export default function NotificationsPage() {
       {error ? (
         <div className="rounded-xl border border-border/40 bg-card p-10 text-center text-sm text-muted-foreground">Impossible de charger tes données pour l&apos;instant. Recharge la page dans un instant.</div>
       ) : a === null ? (
-        <div className="rounded-xl border border-border/40 bg-card p-10 text-center text-sm text-muted-foreground">Chargement…</div>
+        <SkeletonBlock rows={4} />
       ) : a.total === 0 ? (
         <div className="rounded-xl border border-border/40 bg-card p-8 text-center">
           <div className="w-12 h-12 rounded-2xl border border-border/40 flex items-center justify-center mx-auto mb-3"><Bell className="h-5 w-5 text-muted-foreground" /></div>

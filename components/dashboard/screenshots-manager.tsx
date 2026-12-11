@@ -1,5 +1,6 @@
 'use client';
 
+import { SkeletonBlock } from '@/components/dashboard/shell';
 import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 import { useCallback, useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
@@ -354,7 +355,7 @@ export function ScreenshotsManager() {
           <p className="text-sm text-muted-foreground max-w-sm mx-auto">Connecte ta clé API et sélectionne une app avec son App ID pour charger ses screenshots et traduire leurs légendes.</p>
         </div>
       ) : loading ? (
-        <div className="rounded-xl border border-border/40 bg-card p-10 text-center text-sm text-muted-foreground">Chargement de tes screenshots…</div>
+        <SkeletonBlock rows={4} />
       ) : allShots.length === 0 ? (
         <div className="rounded-xl border border-border/40 bg-card p-10 text-center">
           <div className="w-12 h-12 rounded-2xl border border-border/40 flex items-center justify-center mx-auto mb-3"><ImageIcon className="h-5 w-5 text-muted-foreground" /></div>

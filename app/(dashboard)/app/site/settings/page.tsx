@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { useDashboard } from '@/lib/app-context';
-import { EmptyState } from '@/components/dashboard/shell';
+import { EmptyState, SkeletonBlock } from '@/components/dashboard/shell';
 import type { SiteSection } from '@/lib/site-pages';
 import { Globe, RefreshCw, Check, ExternalLink, Power, Plus, Trash2, ArrowUp, ArrowDown, Upload, X, Copy } from 'lucide-react';
 
@@ -222,7 +222,7 @@ export default function SiteSettingsPage() {
       <p className="text-sm text-muted-foreground mb-5">Active, désactive et personnalise ton site. Laisse un champ vide pour reprendre automatiquement ta vraie fiche App Store.</p>
 
       {!loaded ? (
-        <div className="rounded-xl border border-border/40 bg-card p-10 text-center text-sm text-muted-foreground"><RefreshCw className="h-4 w-4 animate-spin inline mr-2" /> Chargement…</div>
+        <SkeletonBlock rows={4} />
       ) : !row ? (
         <div className="rounded-xl border border-border/40 bg-card p-8 text-center">
           <p className="text-sm text-muted-foreground mb-3">Tu n&apos;as pas encore publié de site pour cette app.</p>

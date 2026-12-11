@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { HeartPulse, Smartphone, ArrowRight, Info } from 'lucide-react';
 import { useDashboard } from '@/lib/app-context';
-import { PageHeader, EmptyState } from '@/components/dashboard/shell';
+import { PageHeader, EmptyState, SkeletonBlock } from '@/components/dashboard/shell';
 import { useAppHealth, healthColor, healthBar, healthVerdict } from '@/lib/use-app-health';
 
 // Santé de l'app : UN score sur 100 et ce qui le fait bouger. 5 piliers, tous calculés sur des
@@ -101,7 +101,7 @@ export default function HealthPage() {
               </div>
             );
           })}
-          {pillars === null && <div className="p-6 text-center text-sm text-muted-foreground">Chargement…</div>}
+          {pillars === null && <div className="p-4"><SkeletonBlock rows={5} className="border-0 p-0" /></div>}
         </div>
 
         <div className="rounded-xl border border-border/40 bg-card/50 p-4 flex gap-3 text-xs text-muted-foreground leading-relaxed">

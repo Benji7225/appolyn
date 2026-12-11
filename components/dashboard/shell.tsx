@@ -76,3 +76,31 @@ export function StatCard({
     </div>
   );
 }
+
+// Chargement : on montre la FORME de ce qui arrive (comme Stripe, RevenueCat, Linear),
+// jamais un texte « Chargement… » seul ni un faux zéro.
+export function SkeletonBlock({ rows = 3, className }: { rows?: number; className?: string }) {
+  return (
+    <div className={cn('rounded-xl border border-border/50 bg-card p-5', className)} aria-busy="true" aria-label="Chargement">
+      <div className="h-3.5 w-40 rounded-md bg-muted animate-pulse" />
+      <div className="mt-4 space-y-2.5">
+        {Array.from({ length: rows }).map((_, i) => (
+          <div key={i} className="h-3 rounded-md bg-muted/70 animate-pulse" style={{ width: `${92 - i * 11}%` }} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SkeletonStats({ count = 4 }: { count?: number }) {
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" aria-busy="true" aria-label="Chargement">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="rounded-xl border border-border/50 bg-card p-4">
+          <div className="h-3 w-20 rounded-md bg-muted animate-pulse" />
+          <div className="h-6 w-24 rounded-md bg-muted animate-pulse mt-2.5" />
+        </div>
+      ))}
+    </div>
+  );
+}
