@@ -1275,6 +1275,145 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    // ── get-finance-report ───────────────────────────────────────────────────
+    // Rapport financier d'Apple (reportType FINANCIAL) d'UN mois fiscal : ce
+    // qu'Apple doit vraiment pour ce mois, en devise locale, ligne par ligne.
+    // C'est la colonne « Réel » de la Trésorerie, comme Appfigures (« Actual:
+    // derived from financial reports »). `month` = mois fiscal au format YYYY-MM
+    // du calendrier fiscal d'Apple (« 2026-12 » = mois fiscal de décembre 2026,
+    // 29/11/2026 → 02/01/2027). regionCode ZZ = rapport consolidé, toutes régions.
+    // Apple le publie après la clôture du mois fiscal : 404 = pas encore publié
+    // (ou aucune vente ce mois-là). Le montant viré et le taux de change d'Apple
+    // n'y sont pas (seulement dans App Store Connect, Paiements) : on renvoie
+    // une conversion en euros ESTIMÉE au taux du jour, à côté des montants exacts.
+    if (action === "get-finance-report") {
+      const vendorNumber = (credRow.vendor_number ?? "").trim();
+      if (!vendorNumber) {
+        return respond({ error: "Add your Sales and Trends vendor number in Settings to load financial reports." }, 400);
+      }
+      const body = await req.json().catch(() => ({})) as { month?: string; regionCode?: string };
+      const month = (body.month ?? "").trim();
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        return respond({ error: "month must be a fiscal month in YYYY-MM format." }, 400);
+      }
+      const regionCode = /^[A-Z0-9]{2}$/.test((body.regionCode ?? "").trim()) ? body.regionCode!.trim() : "ZZ";
+
+      const r = await ascFetch(
+        `/financeReports?filter[reportType]=FINANCIAL&filter[regionCode]=${regionCode}&filter[reportDate]=${month}&filter[vendorNumber]=${vendorNumber}`,
+        token, { headers: { Accept: "application/a-gzip" } },
+      );
+      if (r.status === 404) {
+        let detail = "";
+        try { detail = String((await r.json())?.errors?.[0]?.detail ?? ""); } catch { /* corps vide */ }
+        return respond({ month, regionCode, available: false, detail });
+      }
+      if (!r.ok) {
+        let detail = "";
+        try { detail = String((await r.json())?.errors?.[0]?.detail ?? ""); } catch { /* corps vide */ }
+        return respond({ error: detail || `Apple returned ${r.status} for the financial report.`, month }, r.status);
+      }
+
+      let text = "";
+      try {
+        const ds = new DecompressionStream("gzip") as unknown as TransformStream<Uint8Array, Uint8Array>;
+        text = await new Response((r.body as ReadableStream<Uint8Array>).pipeThrough(ds)).text();
+      } catch {
+        return respond({ error: "Unreadable financial report.", month }, 502);
+      }
+
+      // Le TSV : une ligne d'en-têtes, les lignes de ventes (datées MM/DD/YYYY),
+      // puis des lignes de totaux « Clé<TAB>valeur » et, selon le rapport, un
+      // petit tableau récapitulatif (son propre en-tête, ses lignes). Tout est lu
+      // PAR NOM DE COLONNE, rien par position.
+      const lines = text.split("\n").map((l) => l.replace(/\r$/, ""));
+      const headerIdx = lines.findIndex((l) => l.includes("\t") && /Start Date/i.test(l) && /Partner Share/i.test(l));
+      const headers = headerIdx >= 0 ? lines[headerIdx].split("\t").map((h) => h.trim()) : [];
+      const col = (name: string) => headers.findIndex((h) => h.toLowerCase() === name.toLowerCase());
+      const iStart = col("Start Date"), iEnd = col("End Date"), iVendorId = col("Vendor Identifier");
+      const iQty = col("Quantity"), iShare = col("Partner Share"), iExt = col("Extended Partner Share");
+      const iCur = col("Partner Share Currency"), iSale = col("Sales or Return"), iAppleId = col("Apple Identifier");
+      const iTitle = col("Title"), iType = col("Product Type Identifier"), iCountry = col("Country Of Sale");
+      const iPrice = col("Customer Price"), iCustCur = col("Customer Currency");
+      const at = (c: string[], i: number) => (i >= 0 ? (c[i] ?? "").trim() : "");
+      const num = (s: string) => parseFloat((s || "0").replace(/,/g, "")) || 0;
+      const DATE = /^\d{2}\/\d{2}\/\d{4}$/;
+      // Dates du rapport au format MM/DD/YYYY → YYYY-MM-DD.
+      const isoDay = (s: string) => {
+        const m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        return m ? `${m[3]}-${m[1]}-${m[2]}` : s;
+      };
+
+      type FinRow = {
+        start: string; end: string; sku: string; appleId: string; title: string; productType: string;
+        country: string; quantity: number; partnerShare: number; amount: number; currency: string;
+        salesOrReturn: string; customerPrice: number; customerCurrency: string;
+      };
+      const rows: FinRow[] = [];
+      const trailer: Record<string, string> = {};
+      const summary: Record<string, string>[] = [];
+      let summaryHeaders: string[] | null = null;
+      if (headerIdx >= 0) {
+        for (const line of lines.slice(headerIdx + 1)) {
+          if (!line.trim()) { summaryHeaders = null; continue; }
+          const c = line.split("\t").map((x) => x.trim());
+          if (DATE.test(c[0] ?? "")) {
+            rows.push({
+              start: isoDay(at(c, iStart)), end: isoDay(at(c, iEnd)),
+              sku: at(c, iVendorId), appleId: at(c, iAppleId), title: at(c, iTitle), productType: at(c, iType),
+              country: at(c, iCountry).toUpperCase(),
+              quantity: parseInt(at(c, iQty) || "0", 10) || 0,
+              partnerShare: num(at(c, iShare)), amount: num(at(c, iExt)),
+              currency: at(c, iCur).toUpperCase(), salesOrReturn: at(c, iSale),
+              customerPrice: num(at(c, iPrice)), customerCurrency: at(c, iCustCur).toUpperCase(),
+            });
+            continue;
+          }
+          // « Total_Rows<TAB>1 » : une clé, une valeur.
+          if (c.length === 2 && /^[A-Za-z_ ]+$/.test(c[0]) && !summaryHeaders) { trailer[c[0]] = c[1]; continue; }
+          // Ligne d'en-tête d'un récapitulatif : que du texte, aucun chiffre.
+          if (!summaryHeaders && c.every((x) => x !== "" && !/\d/.test(x))) { summaryHeaders = c; continue; }
+          if (summaryHeaders) {
+            summary.push(Object.fromEntries(summaryHeaders.map((h, i) => [h, c[i] ?? ""])));
+          }
+        }
+      }
+
+      const fx = await getFx("EUR");
+      const r2 = (v: number) => Math.round(v * 100) / 100;
+      const curMap: Record<string, { units: number; amount: number }> = {};
+      for (const row of rows) {
+        const k = row.currency || "?";
+        const cur = curMap[k] ?? (curMap[k] = { units: 0, amount: 0 });
+        cur.units += row.quantity;
+        cur.amount += row.amount;
+      }
+      const unconverted: string[] = [];
+      let totalEur = 0;
+      const byCurrency = Object.entries(curMap).map(([currency, a]) => {
+        const eur = toBase(a.amount, currency, fx);
+        if (eur === null) unconverted.push(currency); else totalEur += eur;
+        return {
+          currency, units: a.units, amount: r2(a.amount),
+          revenue: eur === null ? null : r2(eur),
+          rate: currency === (fx?.base ?? "EUR") ? 1 : (fx?.rates[currency] ?? null),
+        };
+      }).sort((a, b) => (b.revenue ?? 0) - (a.revenue ?? 0));
+
+      const starts = rows.map((x) => x.start).filter(Boolean).sort();
+      const ends = rows.map((x) => x.end).filter(Boolean).sort();
+      return respond({
+        month, regionCode, available: true,
+        start: starts[0] ?? null, end: ends[ends.length - 1] ?? null,
+        rows, byCurrency, trailer, summary,
+        totalRevenue: r2(totalEur),
+        // Vrai seulement si tout est déjà en euros : sinon c'est une estimation au taux du jour.
+        exactInBase: byCurrency.every((c) => c.currency === (fx?.base ?? "EUR")),
+        currency: fx?.base ?? "EUR",
+        fx: fx ? { source: fx.source, date: fx.date } : null,
+        unconverted,
+      });
+    }
+
     // ── get-ratings ──────────────────────────────────────────────────────────
     if (action === "get-ratings") {
       const body = await req.json() as { appId: string; limit?: number };

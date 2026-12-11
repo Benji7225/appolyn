@@ -2,44 +2,48 @@
 
 import { ASC_PROXY_URL } from '@/lib/asc-proxy-url';
 // ── Trésorerie ────────────────────────────────────────────────────────────────
-// « Quand Apple me paie, et combien ? » : calendrier fiscal Apple (versement 33 jours
-// après la fin du mois fiscal), avec le revenu réel (proceeds des rapports de ventes
-// App Store Connect) de chaque mois fiscal. Compte entier, pas une app : Apple verse
-// par compte développeur. Les montants sont des ESTIMATIONS issues des rapports de
-// ventes, jamais le montant exact du virement (change, retenues, seuils par pays).
-//
-// Plus bas : l'idée d'avance de trésorerie via un partenaire (asset-light, Appolyn ne
-// prête jamais son propre argent). Toujours « en préparation », chiffres indicatifs.
+// « Quand Apple me paie, et combien ? » pour tout le compte développeur (Apple vire par
+// compte, pas par app). Chaque élément est copié d'un produit réel (voir chaque composant) :
+//  - carte « Prochain virement » : Apple (Payments and Financial Reports) + Stripe (Payouts) ;
+//  - tableau « Mois fiscaux » : Stripe (forme) + Appfigures (Estimé / Réel / Versé) + Apple (devises) ;
+//  - calendrier fiscal : Appfigures (mini-calendriers, jours de virement, bulles) + Apple (‹ ›).
+// Dates : tables publiées (`lib/fiscal-calendar.ts`), plus de calcul 5-4-4.
+// Montants : estimé = rapports de ventes (asc-proxy get-sales, convertis devise par devise) ;
+// réel = rapport financier d'Apple (asc-proxy get-finance-report) ; versé = App Store Connect seul.
+// Le simulateur « Avancer ta trésorerie » est retiré tant qu'aucun partenaire n'existe : Stripe
+// n'affiche son offre Capital que quand une offre existe pour le compte.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CalendarClock, ShieldCheck, Info, Lock, Loader2 } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getCache, setCache } from '@/lib/cache';
 import { PageHeader, EmptyState } from '@/components/dashboard/shell';
-import { upcomingPayouts, payoutStatus, daysUntil, type FiscalMonth } from '@/lib/apple-payouts';
+import {
+  nextPayout, payoutStatus, startedMonths,
+  type FinanceReport, type MonthAmounts, type SalesSummary,
+} from '@/lib/apple-payouts';
+import { NextPayoutCard, NextPayoutSkeleton } from '@/components/finance/next-payout-card';
+import { FiscalMonthsTable, FiscalMonthsSkeleton, monthStatus } from '@/components/finance/fiscal-months-table';
+import { FiscalCalendarDialog } from '@/components/finance/fiscal-calendar-dialog';
 
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-const eur = (n: number) =>
-  new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: Math.abs(n) < 100 ? 2 : 0 }).format(n);
-const dayFr = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
-const dayShort = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-
-type Amounts = Record<string, number | null>; // clé du mois fiscal → proceeds (null = indisponible)
+// Exécute `fn` sur chaque élément, `limit` à la fois (on ne martèle pas Apple).
+async function pool<T>(items: T[], limit: number, fn: (x: T) => Promise<void>) {
+  let i = 0;
+  const worker = async () => { while (i < items.length) { const x = items[i++]; await fn(x); } };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
 
 export default function FinancePage() {
   const today = new Date().toISOString().slice(0, 10);
-  const months = upcomingPayouts(today, 3);
-  const monthsKey = months.map((m) => m.key).join(',');
+  const months = useMemo(() => startedMonths(today), [today]); // du plus récent au plus ancien
 
   const [hasCreds, setHasCreds] = useState<boolean | null>(null);
-  const [amounts, setAmounts] = useState<Amounts>({});
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [amounts, setAmounts] = useState<Record<string, MonthAmounts>>({});
+  const [failure, setFailure] = useState<'' | 'vendor' | 'read'>('');
+  const [calendarOpen, setCalendarOpen] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -51,47 +55,103 @@ export default function FinancePage() {
   useEffect(() => {
     if (!hasCreds) return;
     let cancelled = false;
+    const put = (key: string, patch: Partial<MonthAmounts>) => {
+      if (!cancelled) setAmounts((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
+    };
     (async () => {
-      setLoading(true); setError('');
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        const results = await Promise.all(months.map(async (m) => {
-          const cacheKey = `payout:${m.key}:${today}`;
-          const cached = getCache<{ totalRevenue?: number }>(cacheKey);
-          if (cached) return [m.key, cached.totalRevenue ?? 0] as const;
-          const r = await fetch(`${ASC_PROXY_URL}?action=get-sales`, {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-            // Pas d'ascAppId : Apple verse pour tout le compte. Fin plafonnée à hier côté serveur.
-            body: JSON.stringify({ range: 'custom', compare: 'none', from: m.start, to: m.end }),
-          });
-          const j = await r.json() as { totalRevenue?: number; error?: string };
-          if (j.error) throw new Error(j.error);
-          setCache(cacheKey, j);
-          return [m.key, j.totalRevenue ?? 0] as const;
-        }));
-        if (!cancelled) setAmounts(Object.fromEntries(results));
-      } catch {
-        if (!cancelled) setError('Impossible de lire tes rapports de ventes App Store Connect pour le moment. Réessaie dans quelques minutes.');
-      }
-      if (!cancelled) setLoading(false);
+      const { data: { session } } = await supabase.auth.getSession();
+      const call = async <T,>(action: string, body: unknown): Promise<T> => {
+        const r = await fetch(`${ASC_PROXY_URL}?action=${action}`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const j = await r.json() as T & { error?: string };
+        if (j.error) throw new Error(j.error);
+        return j;
+      };
+
+      await pool(months, 4, async (m) => {
+        // Estimé : rapports de ventes du mois fiscal, compte entier (pas d'ascAppId). Fin plafonnée à hier côté serveur.
+        const sKey = `treso:sales:${m.key}:${today}`;
+        let sales = getCache<SalesSummary>(sKey) ?? null;
+        if (!sales) {
+          try {
+            sales = await call<SalesSummary>('get-sales', { range: 'custom', compare: 'none', from: m.start, to: m.end });
+            setCache(sKey, sales);
+          } catch (e) {
+            if (/vendor number/i.test((e as Error).message)) { if (!cancelled) setFailure('vendor'); }
+            put(m.key, { sales: null, finance: null });
+            return;
+          }
+        }
+        put(m.key, { sales });
+
+        // Réel : rapport financier d'Apple, seulement pour un mois clôturé où il s'est passé quelque chose.
+        if (payoutStatus(m, today) === 'running') { put(m.key, { finance: null }); return; }
+        if (sales.totalRevenue === 0 && sales.totalDownloads === 0) {
+          put(m.key, { finance: { month: m.apiMonth, available: false } });
+          return;
+        }
+        const fKey = `treso:fin:${m.key}:${today}`;
+        let finance = getCache<FinanceReport>(fKey) ?? null;
+        if (!finance) {
+          try {
+            finance = await call<FinanceReport>('get-finance-report', { month: m.apiMonth });
+            setCache(fKey, finance);
+          } catch { finance = null; }
+        }
+        put(m.key, { finance });
+      });
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasCreds, monthsKey]);
+  }, [hasCreds, today]);
 
-  const next = months.find((m) => payoutStatus(m, today) === 'pending') ?? months[0];
-  const awaiting = months.filter((m) => payoutStatus(m, today) === 'pending')
-    .reduce((s, m) => s + (amounts[m.key] ?? 0), 0);
+  useEffect(() => {
+    if (months.length > 0 && months.every((m) => amounts[m.key]?.sales === null) && failure === '') setFailure('read');
+  }, [amounts, months, failure]);
 
-  if (hasCreds === false) {
+  const next = nextPayout(today, amounts);
+  const salesLoaded = months.every((m) => amounts[m.key]?.sales !== undefined);
+  const dataThrough = months.map((m) => amounts[m.key]?.sales?.dataThrough).find(Boolean);
+
+  // Historique : du mois en cours jusqu'au plus ancien mois où il s'est passé quelque chose (au moins 3 lignes).
+  const visible = useMemo(() => {
+    if (!salesLoaded) return [];
+    let last = -1;
+    months.forEach((m, i) => {
+      const s = amounts[m.key]?.sales;
+      if (s && (s.totalRevenue !== 0 || s.totalDownloads !== 0)) last = i;
+    });
+    return months.slice(0, Math.max(last + 1, Math.min(3, months.length)));
+  }, [salesLoaded, months, amounts]);
+
+  const exportCsv = () => {
+    const f = (n: number | null | undefined) => (typeof n === 'number' ? n.toFixed(2).replace('.', ',') : '');
+    const head = 'mois_fiscal;debut;fin;date_virement;date_estimee;statut;estime_eur;reel_eur;verse_eur';
+    const lines = visible.map((m) => {
+      const a = amounts[m.key];
+      const real = a?.finance?.available ? a.finance.totalRevenue : null;
+      return [m.label, m.start, m.end, m.payDate, m.estimated ? 'oui' : 'non', monthStatus(m, today, a).text, f(a?.sales?.totalRevenue), f(real), ''].join(';');
+    });
+    const blob = new Blob(['﻿' + [head, ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = `tresorerie-apple-${today}.csv`; link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const header = <PageHeader title="Trésorerie" description="Quand Apple te paie, et combien. Pour tout ton compte développeur, montants en euros." />;
+
+  if (hasCreds === false || failure === 'vendor') {
     return (
       <div className="p-4 md:p-8">
-        <PageHeader title="Trésorerie" description="Quand Apple te paie, et combien." />
+        {header}
         <EmptyState
           icon={Lock}
-          title="Connecte App Store Connect"
-          description="Appolyn lit tes rapports de ventes pour estimer le prochain versement d'Apple. Ajoute ta clé API et ton numéro de fournisseur (Sales and Trends) dans les réglages."
+          title={hasCreds === false ? 'Connecte App Store Connect' : 'Ajoute ton numéro de fournisseur'}
+          description="Appolyn lit tes rapports de ventes et tes rapports financiers pour annoncer le prochain virement d'Apple. Il faut ta clé API et ton numéro de fournisseur (Sales and Trends) dans les réglages."
           action={<Link href="/app/settings/app-store-connect" className="text-sm font-medium underline underline-offset-4">Ouvrir les réglages</Link>}
         />
       </div>
@@ -100,130 +160,44 @@ export default function FinancePage() {
 
   return (
     <div className="p-4 md:p-8">
-      <PageHeader title="Trésorerie" description="Quand Apple te paie, et combien. Calculé sur tes ventes réelles, pour tout ton compte développeur." />
+      {header}
 
-      {/* Prochain versement */}
-      {next && (
-        <div className="rounded-xl border border-border bg-card card-pop p-5 md:p-6 mb-4">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
-            <CalendarClock className="h-4 w-4" /> Prochain versement d&apos;Apple
-          </div>
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <p className="text-2xl md:text-3xl font-semibold tracking-tight">{dayFr(next.payDate)}</p>
-            <p className="text-sm text-muted-foreground">
-              {(() => {
-                const n = daysUntil(next.payDate, today);
-                return n === 0 ? "aujourd'hui" : n === 1 ? 'demain' : `dans ${n} jours`;
-              })()}
-            </p>
-          </div>
-          <p className="text-sm mt-3">
-            Pour le mois fiscal {next.label} ({dayShort(next.start)} → {dayShort(next.end)}) :{' '}
-            {loading ? <Loader2 className="inline h-3.5 w-3.5 animate-spin align-[-2px]" /> :
-              amounts[next.key] != null ? <strong className="tabular-nums">environ {eur(amounts[next.key]!)}</strong> : 'montant indisponible'}
-          </p>
-          {!next.confirmed && (
-            <p className="text-[11px] text-amber-600 mt-2 flex items-start gap-1">
-              <Info className="h-3 w-3 mt-0.5 shrink-0" /> Date estimée : Apple ne publie pas son calendrier au-delà de l&apos;année en cours, vérifie-le dans App Store Connect (Paiements et rapports financiers).
-            </p>
-          )}
+      {failure === 'read' && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm text-rose-500 mb-4">
+          Impossible de lire tes rapports de ventes App Store Connect pour le moment. Réessaie dans quelques minutes.
         </div>
       )}
 
-      {error && <p className="text-sm text-red-600 mb-4">{error}</p>}
+      {hasCreds === null || !next.ready ? <NextPayoutSkeleton /> : <NextPayoutCard next={next} today={today} dataThrough={dataThrough} />}
 
-      {/* Calendrier */}
-      <div className="rounded-xl border border-border bg-card card-pop mb-4 overflow-hidden">
-        <div className="px-5 py-3 border-b border-border/50 flex items-center justify-between">
-          <h2 className="text-sm font-medium">Mois fiscaux à venir</h2>
-          {awaiting > 0 && <span className="text-xs text-muted-foreground">En attente de versement : <strong className="tabular-nums text-foreground">{eur(awaiting)}</strong></span>}
-        </div>
-        <ul className="divide-y divide-border/40">
-          {months.map((m) => <MonthRow key={m.key} m={m} today={today} amount={amounts[m.key]} loading={loading} />)}
-        </ul>
-      </div>
+      {hasCreds === null || !salesLoaded ? <FiscalMonthsSkeleton /> : (
+        <FiscalMonthsTable
+          months={visible}
+          today={today}
+          amounts={amounts}
+          onOpenCalendar={() => setCalendarOpen(true)}
+          onExport={exportCsv}
+        />
+      )}
 
-      <div className="rounded-xl border border-border bg-muted/30 p-4 text-xs text-muted-foreground leading-relaxed mb-8">
+      <div className="rounded-xl border border-border bg-muted/30 p-4 text-xs text-muted-foreground leading-relaxed">
         <p className="font-medium text-foreground mb-1">Comment lire ces chiffres</p>
         <ul className="list-disc pl-4 space-y-1">
-          <li>Apple verse environ 33 jours après la fin de chaque mois fiscal (mois de 4 ou 5 semaines, pas des mois civils).</li>
-          <li>Les montants viennent de tes rapports de ventes (proceeds après commission Apple). Le virement réel peut différer : taux de change, retenues fiscales, remboursements, et seuil minimum de versement par pays ou région.</li>
-          <li>Le mois en cours est partiel : il s&apos;arrête à hier, Apple n&apos;a pas encore publié aujourd&apos;hui.</li>
+          <li>Apple vire environ 33 jours après la fin de chaque mois fiscal (du dimanche au samedi, 4 ou 5 semaines), pour tout ton compte développeur.</li>
+          <li>
+            <strong className="font-medium text-foreground">Estimé</strong> vient de tes rapports de ventes quotidiens, <strong className="font-medium text-foreground">Réel</strong> du rapport financier d&apos;Apple publié après la clôture du mois.
+            Le montant viré et le taux appliqué ne sont visibles que dans App Store Connect (Paiements et rapports financiers).
+          </li>
+          <li>Montants en euros : Appolyn ne connaît pas la devise de ta banque. Apple convertit le jour du paiement, le virement peut donc différer un peu (change, retenue fiscale, remboursements).</li>
         </ul>
       </div>
 
-      <AdvanceSection pendingEstimate={awaiting} />
-    </div>
-  );
-}
-
-function MonthRow({ m, today, amount, loading }: { m: FiscalMonth; today: string; amount: number | null | undefined; loading: boolean }) {
-  const status = payoutStatus(m, today);
-  const badge = status === 'running'
-    ? { text: 'En cours', cls: 'bg-blue-500/10 text-blue-600' }
-    : { text: 'Versement en attente', cls: 'bg-amber-500/10 text-amber-600' };
-  return (
-    <li className="px-5 py-3 flex items-center gap-3 flex-wrap">
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium capitalize">{m.label}</p>
-        <p className="text-[11px] text-muted-foreground">
-          Ventes du {dayShort(m.start)} au {dayShort(m.end)} · versé le {dayShort(m.payDate)}{m.confirmed ? '' : ' (estimé)'}
-        </p>
-      </div>
-      <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${badge.cls}`}>{badge.text}</span>
-      <span className="text-sm font-semibold tabular-nums w-24 text-right">
-        {loading && amount === undefined ? '…' : amount != null ? eur(amount) : '—'}
-      </span>
-    </li>
-  );
-}
-
-// Avance de trésorerie : idée en préparation, non active. Chiffres purement indicatifs.
-function AdvanceSection({ pendingEstimate }: { pendingEstimate: number }) {
-  const [pending, setPending] = useState<number | null>(null);
-  const value = pending ?? Math.min(50000, Math.max(500, Math.round(pendingEstimate / 500) * 500 || 5000));
-  const advance = Math.round(value * 0.85);
-  const fee = Math.round(value * 0.02);
-
-  return (
-    <div>
-      <div className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-600 mb-3">
-        <Info className="h-3 w-3" /> En préparation : pas encore disponible
-      </div>
-      <h2 className="text-lg font-semibold tracking-tight">Avancer ta trésorerie</h2>
-      <p className="text-sm text-muted-foreground mt-1 mb-4">
-        Apple te paie 30 à 60 jours après tes ventes. À terme, un partenaire de financement pourrait avancer une partie du montant en attente, remboursé sur tes versements Apple. Rien n&apos;est actif : ce simulateur est indicatif.
-      </p>
-
-      <div className="rounded-xl border border-border bg-card card-pop p-5 mb-4">
-        <label className="text-xs text-muted-foreground" htmlFor="pending">Montant Apple en attente</label>
-        <input
-          id="pending" type="range" min={500} max={50000} step={500} value={value}
-          onChange={(e) => setPending(Number(e.target.value))}
-          className="w-full mt-2 accent-[hsl(var(--primary))]"
-        />
-        <div className="text-xl font-semibold tracking-tight tabular-nums mt-1">{eur(value)}</div>
-        <div className="grid grid-cols-2 gap-4 mt-5 pt-4 border-t border-border/40">
-          <div>
-            <p className="text-xs text-muted-foreground">Avance estimée</p>
-            <p className="text-xl font-semibold tabular-nums text-emerald-600">{eur(advance)}</p>
-            <p className="text-[11px] text-muted-foreground/70 mt-0.5">≈ 85 % du montant, hypothèse</p>
-          </div>
-          <div>
-            <p className="text-xs text-muted-foreground">Frais estimés</p>
-            <p className="text-xl font-semibold tabular-nums">{eur(fee)}</p>
-            <p className="text-[11px] text-muted-foreground/70 mt-0.5">≈ 2 % / mois, hypothèse</p>
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-xl border border-border bg-muted/30 p-4 flex items-start gap-3">
-        <ShieldCheck className="h-5 w-5 text-foreground/60 shrink-0 mt-0.5" />
-        <p className="text-xs text-muted-foreground leading-relaxed">
-          Appolyn ne prête jamais son propre argent (activité régulée). Un partenaire agréé porterait le capital et le risque ;
-          le module ne s&apos;ouvrira qu&apos;une fois un partenaire signé.
-        </p>
-      </div>
+      <FiscalCalendarDialog
+        open={calendarOpen}
+        onOpenChange={setCalendarOpen}
+        today={today}
+        highlightKey={next.month?.key}
+      />
     </div>
   );
 }

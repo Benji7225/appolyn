@@ -1,74 +1,107 @@
-// Calendrier fiscal Apple et dates de versement estimées.
-// Fonctions pures. Règles (sources : Appfigures « Apple's fiscal payout calendar »,
-// RevenueCat « App Store fiscal calendar and payment dates ») :
-//  - chaque trimestre fiscal = un mois de 35 jours et deux mois de 28 jours ;
-//  - Apple verse 33 jours après la fin du mois fiscal ;
-//  - Apple ne publie pas de calendrier machine-lisible : le calendrier officiel est dans
-//    App Store Connect. Tout ce qui n'est pas « confirmé » ci-dessous est une ESTIMATION.
-// Ancre confirmée (Appfigures, 2026-2027) : mois d'octobre 2026 = 27/09 → 31/10 (versé le 03/12/2026),
-// mois de novembre 2026 = 01/11 → 28/11 (versé le 31/12/2026). Au-delà, on prolonge le motif
-// 5-4-4 semaines : une année « à semaine en plus » peut décaler ces dates d'une semaine.
+// Virements d'Apple : statut de chaque mois fiscal, prochain virement, montant en attente.
+// Fonctions pures. Les dates viennent de `lib/fiscal-calendar.ts` (tables publiées, plus de
+// calcul 5-4-4). Trois montants par mois, comme le rapport « Payments » d'Appfigures :
+//  - estimé : rapports de ventes quotidiens (proceeds convertis devise par devise) ;
+//  - réel   : rapport financier d'Apple du mois fiscal, publié après la clôture ;
+//  - versé  : le montant viré n'existe que dans App Store Connect (Paiements), pas dans l'API.
 
-export type FiscalMonth = {
-  key: string; // YYYY-MM du mois dans lequel tombe la fin
-  label: string; // « octobre 2026 »
-  start: string; // YYYY-MM-DD (inclus)
-  end: string; // YYYY-MM-DD (inclus)
-  payDate: string; // YYYY-MM-DD
-  confirmed: boolean;
+import { FISCAL_MONTHS, type FiscalMonth } from '@/lib/fiscal-calendar';
+
+export type { FiscalMonth } from '@/lib/fiscal-calendar';
+export { daysUntil } from '@/lib/fiscal-calendar';
+
+// Réponse de asc-proxy `get-sales` (champs utilisés ici).
+export type SalesSummary = {
+  totalRevenue: number;
+  totalDownloads: number;
+  byCurrency: { currency: string; units: number; proceeds: number; revenue: number | null; rate: number | null }[];
+  byProduct: { sku: string; title: string; type: string; units: number; paidUnits: number; revenue: number }[];
+  currency: string;
+  fx: { source: string; date: string } | null;
+  unconverted: string[];
+  dataThrough?: string;
 };
 
-export type PayoutStatus = 'running' | 'pending' | 'paid';
+// Réponse de asc-proxy `get-finance-report`.
+export type FinanceReport = {
+  month: string;
+  available: boolean;
+  detail?: string;
+  start?: string | null;
+  end?: string | null;
+  rows?: { sku: string; title: string; productType: string; country: string; quantity: number; amount: number; currency: string }[];
+  byCurrency?: { currency: string; units: number; amount: number; revenue: number | null; rate: number | null }[];
+  totalRevenue?: number;
+  exactInBase?: boolean;
+  fx?: { source: string; date: string } | null;
+};
 
-const DAY = 86400000;
-const PAY_DELAY_DAYS = 33;
-const ANCHOR_START = Date.UTC(2026, 8, 27); // 27 septembre 2026 (dimanche)
-const CONFIRMED_KEYS = new Set(['2026-10', '2026-11']);
-const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-// Semaines par mois fiscal dans un trimestre : 5-4-4 (octobre, novembre, décembre fiscaux…).
-const WEEKS = [5, 4, 4];
+export type MonthAmounts = {
+  sales?: SalesSummary | null; // undefined = en cours de lecture, null = illisible
+  finance?: FinanceReport | null;
+};
 
-const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-
-function monthAt(startMs: number, weeks: number): FiscalMonth {
-  const endMs = startMs + weeks * 7 * DAY - DAY;
-  const e = new Date(endMs);
-  const key = `${e.getUTCFullYear()}-${String(e.getUTCMonth() + 1).padStart(2, '0')}`;
-  return {
-    key,
-    label: `${MONTHS[e.getUTCMonth()]} ${e.getUTCFullYear()}`,
-    start: iso(startMs),
-    end: iso(endMs),
-    payDate: iso(endMs + PAY_DELAY_DAYS * DAY),
-    confirmed: CONFIRMED_KEYS.has(key),
-  };
-}
-
-// Mois fiscaux de `before` mois avant l'ancre à `after` mois après. Avant l'ancre on ne remonte que d'un mois : plus loin, le motif n'est pas vérifié.
-export function fiscalMonths(before = 1, after = 8): FiscalMonth[] {
-  const out: FiscalMonth[] = [];
-  // Ancre = premier mois d'un trimestre (position 0 du motif 5-4-4).
-  for (let i = -before; i <= after; i++) {
-    const q = Math.floor(i / 3);
-    const pos = ((i % 3) + 3) % 3;
-    // décalage en semaines depuis l'ancre : trimestres de 13 semaines
-    const weeksFromAnchor = q * 13 + WEEKS.slice(0, pos).reduce((a, b) => a + b, 0);
-    out.push(monthAt(ANCHOR_START + weeksFromAnchor * 7 * DAY, WEEKS[pos]));
-  }
-  return out;
-}
+// running = mois en cours ; closed = clôturé, virement à venir ; paid = date de virement passée.
+export type PayoutStatus = 'running' | 'closed' | 'paid';
 
 export function payoutStatus(m: FiscalMonth, today: string): PayoutStatus {
   if (today <= m.end) return 'running';
-  if (today < m.payDate) return 'pending';
+  if (today < m.payDate) return 'closed';
   return 'paid';
 }
 
-export function daysUntil(date: string, today: string): number {
-  return Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY);
+// Montant qui compte pour un mois : le rapport financier d'Apple s'il est publié, sinon l'estimation.
+export function bestAmount(a: MonthAmounts | undefined): { value: number; source: 'finance' | 'sales' } | null {
+  if (a?.finance?.available && typeof a.finance.totalRevenue === 'number') return { value: a.finance.totalRevenue, source: 'finance' };
+  if (a?.sales) return { value: a.sales.totalRevenue, source: 'sales' };
+  return null;
 }
 
-// Mois dont le versement n'est pas encore tombé (en cours ou en attente), du plus proche au plus lointain.
-export function upcomingPayouts(today: string, limit = 3): FiscalMonth[] {
-  return fiscalMonths(1, 12).filter((m) => payoutStatus(m, today) !== 'paid').slice(0, limit);
+// Mois fiscaux commencés, du plus récent au plus ancien (historique). Apple ne garde les rapports
+// de ventes QUOTIDIENS qu'un an : on s'arrête aux mois qui commencent dans les 365 derniers jours.
+export function startedMonths(today: string, sinceDays = 365): FiscalMonth[] {
+  const t = Date.parse(`${today}T00:00:00Z`) - sinceDays * 86400000;
+  const since = new Date(t).toISOString().slice(0, 10);
+  return FISCAL_MONTHS.filter((m) => m.start <= today && m.start >= since).reverse();
 }
+
+// Mois dont le virement n'est pas encore tombé (en cours ou clôturés), du plus proche au plus lointain.
+export function unpaidMonths(today: string): FiscalMonth[] {
+  return FISCAL_MONTHS.filter((m) => m.start <= today && payoutStatus(m, today) !== 'paid');
+}
+
+export type NextPayout = {
+  month: FiscalMonth | null; // premier mois non versé avec un montant ; null = aucun
+  amount: { value: number; source: 'finance' | 'sales' } | null;
+  skipped: FiscalMonth[]; // mois clôturés à 0 € dont la date tombe avant : « pas de virement le … »
+  pending: number; // total pas encore versé (clôturés + mois en cours)
+  nextPayDay: FiscalMonth | null; // prochain jour de virement d'Apple, même sans montant
+  ready: boolean; // false tant qu'un mois utile n'est pas lu
+};
+
+// Le prochain virement est le prochain mois avec un montant à verser (Shopify, Stripe : un
+// virement à 0 n'est pas un virement). Les mois à 0 € avant lui sont dits, pas affichés en gros.
+export function nextPayout(today: string, amounts: Record<string, MonthAmounts>): NextPayout {
+  const unpaid = unpaidMonths(today);
+  const ready = unpaid.every((m) => amounts[m.key]?.sales !== undefined);
+  let month: FiscalMonth | null = null;
+  let amount: NextPayout['amount'] = null;
+  const skipped: FiscalMonth[] = [];
+  let pending = 0;
+  for (const m of unpaid) {
+    const a = bestAmount(amounts[m.key]);
+    if (a) pending += a.value;
+    if (month) continue;
+    if (a && a.value > 0) { month = m; amount = a; }
+    // Mois clôturé lu et vide : on le dit. Illisible (a = null) : on ne prétend rien.
+    else if (a && payoutStatus(m, today) === 'closed') skipped.push(m);
+  }
+  const nextPayDay = FISCAL_MONTHS.find((m) => m.payDate >= today) ?? null;
+  return { month, amount, skipped, pending: Math.round(pending * 100) / 100, nextPayDay, ready };
+}
+
+// Seuil de paiement d'Apple (App Store Connect Help, « Minimum payment threshold ») :
+// 0,02 USD pour un compte bancaire en euros (France, zone euro, Suisse), 40 USD pour les pays et
+// devises hors de sa liste. En dessous, le solde est reporté au virement suivant.
+export const THRESHOLD_EUR_ACCOUNT_USD = 0.02;
+export const THRESHOLD_DEFAULT_USD = 40;
