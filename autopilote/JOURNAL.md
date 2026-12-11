@@ -1,4 +1,5 @@
 11/12/2026 · pilote produit · passage 24 · SEO technique et outils gratuits
+- 11/12/2026 · SEO · App Store Subscription Offers Compared: Introductory, Promotional, Offer Codes and Win-Back (Which One to Use) — slug `app-store-subscription-offers-introductory-promotional-offer-codes-win-back-compared` — publié (vérifié en base ; appolyn.io injoignable depuis la session)
 - Recherche : fiches du dépôt seulement, pas de nouvelle recherche web (détail et limites dans `sections/seo-outils.md`).
 - Fait : outil `/tools/app-store-submission-checklist` (checklist de soumission adaptée à l'app, guideline citée par point, progression, copie Markdown) ; sitemap, index /tools, llms.txt. Aucune migration, aucune clé.
 - Vérifié : typecheck, lint (avertissements existants), build OK (variables factices). Non testé dans un navigateur ; numéros de guidelines à revérifier chez Apple.
