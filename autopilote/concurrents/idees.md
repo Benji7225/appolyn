@@ -429,3 +429,19 @@
 - Newly, Choicely : la passerelle build → lancement reste libre. AppLovin, AdMob : la monétisation par pub est le revenu de la plupart des apps gratuites ; à étudier avant d'élargir l'analytics.
 ### site
 - Kit, beehiiv, MailerLite : collecte d'e-mails sur le site d'app ; prévoir un formulaire de liste d'attente simple.
+
+## Passage 24 (11/12/2026)
+## apps / localization
+- Copier : AppLaunchFlow génère textes, localisation et tests depuis les assets du projet, avec un palier d'entrée à bas prix et une offre unique de lancement ; prix divergents (9 €, 12 €, 15 €), aucun avis indépendant trouvé. Source : fiches/applaunchflow.md. Faire mieux : une seule grille de prix publique et des avis visibles.
+- Éviter : annoncer des fonctions « bientôt » (réponses IA d'AppReviewBot marquées coming soon, non confirmées livrées). Source : fiches/appreviewbot.md.
+## screenshots
+- Faire mieux : Previewed est jugé cher et ancien (note Product Hunt 1,6 sur 5 sur 5 avis, aucun lancement après 2021) ; un éditeur de screenshots gratuit et localisé suffit à gagner ce segment. Source : fiches/previewed.md.
+## reviews
+- Copier : pages publiques d'avis par app pour le SEO programmatique (AppReviewBot). Éviter : confusion de marque avec Appbot et AppReviews.ai. Source : fiches/appreviewbot.md.
+## launch / site
+- Éviter : le simple « site reconditionné en app » (Convertify, Appilix) expose au rejet Apple (guideline de fonctionnalité minimale) ; Appolyn ne doit pas promettre le contraire. Source : liste.csv, ligne Convertify.
+## notifications / clients
+- Copier : alertes et push à prix plancher pour indés (NativeNotify, PushBots) ; le trou est l'intégration avec les chiffres de l'app. Source : liste.csv.
+## stratégie
+- Le total (626) dépasse le plafond de 500 : le prochain passage devrait consolider (fusionner doublons de catégorie, archiver les acteurs hors niche : Overcast, Flighty, Pushover).
+- Régies publicitaires (InMobi, Liftoff, LevelPlay, AppLovin) : hors produit, utiles seulement pour la monétisation des apps clientes.

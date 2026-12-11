@@ -1,4 +1,4 @@
-# Carte du marché (mise à jour 10/12/2026, passage 23 : 602 acteurs, voir liste.csv)
+# Carte du marché (mise à jour 11/12/2026, passage 24 : 626 acteurs, voir liste.csv)
 
 Cible à terme : 300 à 500 acteurs. Sources : WebSearch, G2, Capterra, comparatifs (les sites éditeurs sont presque tous bloqués, voir JOURNAL.md). Les prix et revenus tiers divergent souvent : voir la ligne de chaque acteur.
 
@@ -342,3 +342,16 @@ Trous restants : kit presse d'app (toujours vide), Apple Ads (peu d'avis), reven
 | Indé avec revenu | AppSignals (7 $/mois, TrustMRR) | aucun acteur ≥10 k$/mois prouvé dans ce lot hors Kit |
 
 Fiches : Phrase (TMS, pas de connecteur App Store Connect trouvé, donc trou), ASOMobile (plan Indie 47 $/an-mensuel 59 $ selon concurrents, 16 outils gratuits), Hootsuite (99 à 399 $ par utilisateur, reproches : prix, prélèvements, déconnexions). Trous restants : kit presse d'app, indés iOS à revenus prouvés, générateurs d'apps natifs iOS. Au-dessus de 500 acteurs : consolidation à faire.
+
+## Passage 24 (11/12/2026) : 24 acteurs ajoutés (total 626, bien au-delà du plafond de 500 : consolider plutôt qu'ajouter)
+| Catégorie | Ajouts | Constat | Trou pour Appolyn |
+|---|---|---|---|
+| Push et engagement léger | NativeNotify, PushBots, Pushover | offres à bas prix pour indés, peu d'avis indépendants | notifications incluses, sans second outil |
+| Feedback et support in-app | UserVoice, Sprig, Mopinion | outils d'entreprise, prix opaques ou par siège | feedback léger lié aux avis App Store |
+| Beta-testing humain | Applause, Testlio | services gérés d'entreprise (Testlio : 19,47 M$ levés, cbinsights) | testeurs pour indés à prix fixe |
+| No-code, web-to-app, funnels | web2wave, Heyflow, Appilix, Convertify, searchad.ai | prix divergents ; Convertify cité pour le risque de rejet Apple d'un simple site reconditionné | web-to-app et pages de lancement dans le même outil |
+| Apps d'indés (preuve de marché, pas des concurrents) | Flighty, HoursTracker, Overcast | revenus seulement estimés par des tiers | aucun revenu vérifié ≥10 k$/mois ajouté |
+| ASO / avis / screenshots / localisation | AppVector, TotalASO, AppSigma, ASOshots, Xlocalize, LocaFlow | outils récents, domaines et prix à confirmer ; TotalASO annonce 18 000 $ MRR (extrait TrustMRR, non confirmé) | publication multilingue en un clic reste unique |
+| Crash et facturation | Measure (open source), Autumn (facturation sur Stripe) | Autumn est web et IA, pas mobile | — |
+Fiches écrites : AppLaunchFlow (ASO, textes, localisation), Previewed (mockups), AppReviewBot (avis). Lignes enrichies (15) : surtout régies publicitaires (InMobi, Liftoff, LevelPlay, AppLovin), SEO généraliste (Semrush, Ahrefs, SE Ranking, Surfer), générateurs d'icônes, OpusClip, Rewardful, MailerLite, AppSignals.
+Trous restants : kit presse d'app, deep links pour indés (aucun candidat nouveau, tous déjà listés), revenus d'indés iOS prouvés ≥10 k$/mois, Apple Ads.
