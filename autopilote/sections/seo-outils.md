@@ -42,3 +42,9 @@ Aperçu de fiche, pages « Appolyn vs X » (faits à sourcer), llms-full.txt, pa
 - Fait : `/tools/app-store-privacy-policy-generator` (`lib/privacy-policy.ts` pur, `components/tools/privacy-policy-generator.tsx`) : cases à cocher (compte, achats, analytics, crash, pubs, push, localisation, photos, santé, IA, enfants) → politique en markdown copiable + liste des catégories « App Privacy » à déclarer. 100 % navigateur, avertissement « pas un conseil juridique ». FAQ + JSON-LD, sitemap, index /tools, llms.txt ; lien « Comparer » depuis l'audit.
 - Limites : texte en anglais seulement, un seul modèle, pas de pages RGPD détaillées ; l'app n'enregistre rien. Non testé dans un navigateur.
 - Reste : version française, lien depuis la carte « Prêt pour l'App Store » du dashboard (Site) vers ce générateur, hébergement de la politique sur le site d'app, Smart App Banner.
+
+## Passage 11/12/2026 : checklist de soumission App Store
+- Recherche : pas de nouvelle recherche web ce passage (fiches du dépôt ; sites éditeurs souvent bloqués). Contenu tiré des App Store Review Guidelines connues (2.1, 2.3, 3.1.1, 3.1.2, 4.2, 4.8, 5.1.1, 5.1.2, 1.2, 1.5) : numéros à revérifier à la main sur la page Apple. Aucun concurrent gratuit « checklist adaptée à l'app » confirmé (non vérifié).
+- Fait : `/tools/app-store-submission-checklist` (`lib/review-checklist.ts` pur, `components/tools/review-checklist.tsx`) : 8 questions (compte, login tiers, achats, UGC, suivi, permissions, IA, chiffrement) filtrent 23 points au plus, progression, copie en Markdown, ticks gardés dans le navigateur (localStorage protégé). FAQ + JSON-LD, sitemap, index /tools, llms.txt.
+- Honnêteté : « pas la liste officielle Apple », ne garantit pas l'approbation. Non testé dans un navigateur.
+- Reste : version française, liens vers les articles de blog sur les rejets, pages par motif de rejet.

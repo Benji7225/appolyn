@@ -12,6 +12,7 @@ const BODY = `# Appolyn
 - [App Store listing audit](https://appolyn.io/tools/app-store-listing-audit): audit any public App Store listing from its link.
 - [App Store listing comparison](https://appolyn.io/tools/app-store-listing-compare): compare two public listings side by side.
 - [iOS app privacy policy generator](https://appolyn.io/tools/app-store-privacy-policy-generator): tick what your app does with data, get a policy template and the App Privacy categories to declare.
+- [App Store submission checklist](https://appolyn.io/tools/app-store-submission-checklist): pre-submission checks tailored to your app, each tied to the Apple guideline behind it.
 
 ## Guides
 

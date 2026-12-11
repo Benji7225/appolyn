@@ -52,3 +52,4 @@
 - health · alerte cloche : version de plus de 180 jours ou score en baisse · moyenne
 - onboarding · (fait 09/12) ordre réel, période, CSV · segmentation par version/pays, utilisateurs perdus cliquables, calcul serveur au-delà de 8 000 événements, vérificateur de suivi des écrans · Mixpanel/PostHog · moyenne
 - settings · (fait 10/12) pas à pas + diagnostics de la clé ASC · bouton « supprimer ma clé » (action edge function), alerte clé révoquée via notifications · haute
+- SEO · (fait 11/12) checklist de soumission App Store · version française, liens vers articles de rejets, pages par motif de rejet · moyenne

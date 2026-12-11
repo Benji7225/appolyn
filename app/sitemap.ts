@@ -18,6 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${BASE}/tools/app-store-listing-audit`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${BASE}/tools/app-store-listing-compare`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${BASE}/tools/app-store-privacy-policy-generator`, changeFrequency: 'monthly', priority: 0.8 },
+    { url: `${BASE}/tools/app-store-submission-checklist`, changeFrequency: 'monthly', priority: 0.8 },
     { url: `${BASE}/docs`, changeFrequency: 'weekly', priority: 0.7 },
     { url: `${BASE}/legal/privacy`, changeFrequency: 'yearly', priority: 0.3 },
     { url: `${BASE}/legal/terms`, changeFrequency: 'yearly', priority: 0.3 },

@@ -15,6 +15,7 @@ const TOOLS = [
   { href: '/tools/app-store-listing-audit', name: 'App Store listing audit', desc: 'Paste any App Store link: title, subtitle, screenshots, description, updates, ratings and languages, with what to fix first.' },
   { href: '/tools/app-store-listing-compare', name: 'App Store listing comparison', desc: 'Your app against a competitor, side by side: title, ratings, screenshots, languages and update freshness.' },
   { href: '/tools/app-store-privacy-policy-generator', name: 'iOS app privacy policy generator', desc: 'Tick what your app does with data: get a policy template and the App Privacy categories to declare in App Store Connect.' },
+  { href: '/tools/app-store-submission-checklist', name: 'App Store submission checklist', desc: 'Answer a few questions about your app and get the pre-submission checks that apply, with the Apple guideline behind each.' },
 ];
 
 export default function ToolsIndex() {
