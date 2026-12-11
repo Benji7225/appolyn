@@ -57,13 +57,37 @@ Benjamin relancera Appolyn dans environ 10 à 12 mois (fin 2027). Il ne veut rie
 pas de décision, pas de question. Le jour où il revient, il branche ses clés (Stripe, Google, Meta, TikTok…) et tout doit
 marcher, à jour face aux concurrents de ce moment-là.
 
-Ton travail : améliorer le produit en boucle, une section à la fois, en partant de ce que font les concurrents et de ce que
-veulent les développeurs. Un livrable solide et vérifié par passage, pas dix choses à moitié faites.
+Ton travail : améliorer le produit en boucle, en partant de ce que font les concurrents et de ce que veulent les
+développeurs. Chaque élément livré est fini de bout en bout (jamais dix choses à moitié faites), MAIS en volume :
+
+**Volume exigé (Benjamin, 11/12/2026 vers minuit).** « Tu as fait 91 changements en un mois : l'équivalent d'un tiers de
+journée. » Quand il reviendra, dans deux à trois mois, il attend au moins 100 à 200 fois ce volume ; il estime
+qu'Appolyn n'est qu'à environ 4 % du produit final. Un passage du pilote produit dure au moins 60 minutes de travail
+effectif (le passage du 11/12 a duré 195 secondes : c'est un échec) et enchaîne les éléments jusqu'au bout du temps.
+Le pilote produit tourne plusieurs fois par nuit, la veille deux fois.
+
+**Tout vient des concurrents et des besoins des clients, jamais de nous** (« rien n'est inventé », « chaque détail,
+vraiment chaque truc »). Benjamin demandera, pour chaque élément : « tu l'as pris chez qui ? ». La réponse est dans
+`INVENTAIRE.md` (ligne de l'inventaire : acteur, adresse ouverte) et dans le message de commit. Pas un produit énorme :
+un produit parfait sur chaque point.
 
 **Le but final (ses mots, 18/11/2026) : « le Shopify des applications mobiles ».** Tout ce qui vient après le build, au même
 endroit ; et un jour le build lui-même, en intégrant un générateur d'apps mobiles par IA (du type Bloxks, Rork, Vibecode,
 FlutterFlow, Natively). Chaque décision produit se juge à cette aune : est-ce que ça rapproche Appolyn de l'endroit unique
 où un indé lance, vend et fait grandir son app ?
+
+Précision du 11/12 : chez Shopify, l'entrée en matière est « crée ta boutique », et tout est derrière. Chez nous : « crée
+(ou branche) ton app », et tout est derrière. Un développeur doit pouvoir vivre dans Appolyn au quotidien sans RevenueCat,
+Appfigures, AppTweak, Superwall, Discord ni aucun autre outil, au point que tout ce que montrent Starter Story ou le
+fondateur de Superwall y soit déjà. Exemples qu'il a donnés : des alertes de paiement (l'utilisateur choisit lesquelles,
+copiées de ceux qui en envoient déjà), un espace partenariats et discussion avec les créateurs UGC (ce qu'il fait
+aujourd'hui sur Discord). Quand un acteur a des années d'avance (création d'apps par IA), on prépare l'intégration de son
+interface ou un partenariat, consigné dans `CONNECTEURS-A-FOURNIR.md`, au lieu de le refaire à moitié.
+
+**`INVENTAIRE.md` est la file de travail.** La veille y liste, leader par leader, chaque fonctionnalité et chaque écran
+vus dans son VRAI produit, avec le statut dans Appolyn (absent, partiel, copié). Le pilote produit prend les lignes
+« absent » et « partiel » par ordre de priorité et les passe à « copié » (date, commit). Les études faites sur le Mac le
+11/12, avec captures, sont dans `specs/` : elles valent preuve pour leurs sections.
 
 ## Trois agents, une seule mémoire
 
@@ -95,9 +119,11 @@ UGC et créateurs, générateurs d'apps par IA et no-code, outils de développeu
 
 ## Accès réseau des sessions cloud
 
-Certains sites refusent l'accès depuis la session (« ENOTFOUND » : domaine hors de la liste autorisée). Ne pas insister :
-utiliser les résultats de WebSearch, les pages de comparatifs, les annuaires (G2, Capterra, Product Hunt, AlternativeTo),
-et noter le domaine bloqué dans `JOURNAL.md`.
+Benjamin a passé l'environnement cloud en accès réseau complet (11/12) : la preuve d'un « comment c'est fait » est la page
+du concurrent lui-même (site, docs illustrées, changelog, démo publique), ouverte par WebFetch. Les annuaires et avis
+(G2, Capterra, Product Hunt, Reddit) disent seulement QUI est le meilleur. Si les sites des concurrents restent
+inaccessibles (ENOTFOUND partout), le pilote produit ne code rien sur une base d'articles : il écrit « réseau coupé » en
+tête de `JOURNAL.md` et de `A-LIRE-AU-RETOUR.md`, et s'arrête.
 
 ## Ce qu'est Appolyn
 
