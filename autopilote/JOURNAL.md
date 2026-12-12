@@ -1,3 +1,12 @@
+12/12/2026 · pilote produit · passage 25 (RÉSEAU COUPÉ : revenuecat.com et apptweak.com en ENOTFOUND, aucun site concurrent ouvert) · durée réelle ~35 min, moins que les 60 demandées : le reste du backlog exige d'ouvrir des sites ou de toucher asc-proxy
+- Livré (preuve : `specs/site.md`, étude faite sur le Mac) :
+  - Pages légales par questionnaire, conditions (contrat Apple ou texte généré), page « Supprimer mon compte » (seulement si la case compte est cochée), `app-ads.txt` collé et `llms.txt` généré à la racine du site. Copié de : Storepage et Storestand (questionnaire, app-ads), AppLander (suppression de compte), §A6 points 2, 3, 5, 6. Code : `lib/site-legal.ts`, `lib/site-pages.ts`, onglet « Pages annexes », routes `app/site/[slug]/app-ads.txt` et `llms.txt`. Stockage dans `overrides` : aucune migration.
+  - Redirection 301 d'un ancien identifiant vers le domaine perso ou sous-domaine du nouveau site. Copié de : Shopify (redirections d'URL), ligne du backlog.
+  - Vérifié sans rien changer : le pilier « Préparation au lancement » de health utilise déjà `launchProgress` partagé avec la page Lancement (bug de l'aperçu du 11/12 déjà corrigé).
+- Vérifié : typecheck OK, lint (avertissements existants seulement), build OK (variables factices). Générateurs testés à la main. Non testé dans un navigateur ni contre Supabase réel.
+- Charte : l'onglet réutilise `EmptyState` et `SkeletonBlock` ; cartes sans hauteur fixe.
+- Reste : site par langue (a besoin des localisations ASC, asc-proxy), formulaire de contact envoyé à l'e-mail du dev, titre de l'étape 01 à raccourcir. Textes légaux génériques, à faire relire par un juriste.
+
 12/12/2026 · SEO · App Store Privacy Nutrition Labels: How to Fill In App Privacy Details Without Getting Rejected · app-store-privacy-nutrition-labels-how-to-fill-in-app-privacy-details · publié (vérifié en base, 1 CTA, 35 blocs)
 RÉSEAU COUPÉ (12/12/2026, veille 00h) : aucun site d'éditeur ne s'ouvre (ENOTFOUND : revenuecat.com, shopify.com, appfigures.com, docs.stripe.com, linear.app, adapty.io, apptweak.com ; curl : proxy 403). Seul WebSearch répond (extraits). Inventaire non fait.
 
