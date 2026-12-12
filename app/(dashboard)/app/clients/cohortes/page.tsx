@@ -70,7 +70,7 @@ export default function CohortsPage() {
     const blob = new Blob(['﻿' + cohortsCsv(total ? [total, ...rows] : rows, metric, cur)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `cohortes-${(selectedApp?.name ?? 'app').replace(/[^\w-]+/g, '-').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    a.href = url; a.download = `cohortes-${(selectedApp?.name ?? 'app').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/-+/g, '-').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
