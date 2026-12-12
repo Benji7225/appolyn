@@ -65,6 +65,7 @@ export async function GET(req: NextRequest) {
   // 1. Totaux par jour (et remplissage du cache des rapports définitifs) par asc-proxy.
   let byDay: Record<string, Ev> = {};
   let proxyError = '';
+  let snapshot: { mrr: number; activeSubscribers: number; activeTrials: number; date: string | null; currency: string } | null = null;
   try {
     const r = await fetch(`${ASC_PROXY_URL}?action=get-subscriptions`, {
       method: 'POST',
@@ -72,8 +73,15 @@ export async function GET(req: NextRequest) {
       body: JSON.stringify({ from, to: yesterday, ascAppId: ascAppId || undefined }),
       cache: 'no-store',
     });
-    const j = await r.json() as { byDay?: Record<string, Ev>; error?: string };
-    if (j.error) proxyError = j.error; else byDay = j.byDay ?? {};
+    const j = await r.json() as {
+      byDay?: Record<string, Ev>; error?: string; snapshotDate?: string | null; currency?: string;
+      current?: { mrr: number; activeSubscribers: number; activeTrials: number };
+    };
+    if (j.error) proxyError = j.error;
+    else {
+      byDay = j.byDay ?? {};
+      if (j.current) snapshot = { mrr: j.current.mrr, activeSubscribers: j.current.activeSubscribers, activeTrials: j.current.activeTrials, date: j.snapshotDate ?? null, currency: j.currency ?? 'EUR' };
+    }
   } catch (e) {
     proxyError = (e as Error).message;
   }
@@ -126,6 +134,6 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     state: 'ok', from, to: yesterday, events,
     detailThrough: cachedDays.length ? cachedDays.sort()[cachedDays.length - 1] : null,
-    service: !!sb, proxyError: proxyError || null,
+    service: !!sb, proxyError: proxyError || null, snapshot,
   });
 }

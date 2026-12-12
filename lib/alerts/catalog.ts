@@ -109,6 +109,66 @@ export function sentence(kind: string, product: string, extra?: { from?: string;
   }
 }
 
+// Phrase au passé d'une ligne du fil, comme RevenueCat Customer History (« Started trial for X »,
+// « Renewed X », « Canceled X due to billing error », « Entered billing error grace period for X »,
+// « Changed to X », « Was issued a refund »). Le produit est rendu en gras par l'appelant.
+export function historyParts(kind: string): [string, string] {
+  switch (kind) {
+    case 'trial_started': return ['A commencé un essai de ', ''];
+    case 'trial_converted': return ['Est passé de l\'essai à l\'abonnement payant pour ', ''];
+    case 'trial_cancelled': return ['A annulé son essai de ', ''];
+    case 'trial_reactivated': return ['A réactivé son essai de ', ''];
+    case 'trial_expired': return ['Essai expiré sans paiement pour ', ''];
+    case 'intro_started': return ['A commencé l\'offre de lancement de ', ''];
+    case 'intro_converted': return ['Est passé au plein tarif pour ', ''];
+    case 'new_subscription': return ['A commencé un abonnement à ', ''];
+    case 'renewal': return ['A renouvelé ', ''];
+    case 'resubscribe': return ['S\'est réabonné à ', ''];
+    case 'subscription_cancelled': return ['A annulé ', ''];
+    case 'subscription_reactivated': return ['A réactivé le renouvellement de ', ''];
+    case 'subscription_expired': return ['Abonnement expiré : ', ''];
+    case 'product_change': return ['Est passé à ', ''];
+    case 'billing_issue': return ['Problème de paiement sur ', ''];
+    case 'grace_period': return ['Est entré en période de grâce pour ', ''];
+    case 'billing_recovered': return ['Paiement récupéré pour ', ''];
+    case 'refund': return ['A été remboursé de ', ''];
+    case 'refund_reversed': return ['Remboursement annulé pour ', ''];
+    case 'one_time_purchase': return ['A acheté ', ''];
+    case 'offer_redeemed': return ['A utilisé une offre sur ', ''];
+    case 'test': return ['Notification de test d\'Apple', ''];
+    default: return ['Événement sur ', ''];
+  }
+}
+
+// Sous-titre de chaque interrupteur, comme Dodo Payments (« Notifies when a payment attempt fails. »).
+export function kindHelp(kind: string): string {
+  switch (kind) {
+    case 'new_subscription': return 'Quand un client s\'abonne directement, sans essai gratuit.';
+    case 'renewal': return 'Quand un abonnement payant se renouvelle.';
+    case 'resubscribe': return 'Quand un ancien abonné revient après l\'expiration de son abonnement.';
+    case 'subscription_cancelled': return 'Quand un abonné coupe le renouvellement automatique.';
+    case 'subscription_reactivated': return 'Quand un abonné rallume le renouvellement automatique.';
+    case 'subscription_expired': return 'Quand un abonnement prend fin, avec la raison donnée par Apple.';
+    case 'product_change': return 'Quand un abonné change de formule (mensuel, annuel…).';
+    case 'trial_started': return 'Quand un client commence un essai gratuit.';
+    case 'trial_converted': return 'Quand un essai gratuit devient un premier paiement.';
+    case 'trial_cancelled': return 'Quand un client coupe le renouvellement pendant son essai.';
+    case 'trial_reactivated': return 'Quand un client rallume le renouvellement pendant son essai.';
+    case 'trial_expired': return 'Quand un essai se termine sans paiement.';
+    case 'intro_started': return 'Quand un client commence une offre de lancement payante.';
+    case 'intro_converted': return 'Quand une offre de lancement passe au plein tarif.';
+    case 'billing_issue': return 'Quand Apple n\'arrive pas à prélever un renouvellement.';
+    case 'grace_period': return 'Quand un abonné garde l\'accès pendant qu\'Apple retente le paiement.';
+    case 'billing_recovered': return 'Quand Apple réussit à prélever après un échec.';
+    case 'refund': return 'Quand Apple rembourse un achat (montant négatif).';
+    case 'refund_reversed': return 'Quand Apple annule un remboursement.';
+    case 'one_time_purchase': return 'Quand un client fait un achat intégré non renouvelable.';
+    case 'offer_redeemed': return 'Quand un client utilise un code d\'offre ou une offre promotionnelle.';
+    case 'test': return 'Quand tu demandes à Apple une notification de test.';
+    default: return '';
+  }
+}
+
 // Raisons d'expiration d'Apple, dites comme RevenueCat (« Cancelled due to a billing error »…).
 export function expirationReason(subtype: string): string {
   switch (subtype) {
