@@ -9,7 +9,11 @@ export const dynamic = 'force-dynamic';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const SCOPES = [
+// Vues, portée, partages et enregistrements Instagram : instagram_manage_insights ;
+// impressions Facebook : read_insights. Utilisables sans App Review par les comptes qui
+// ont un rôle sur l'app Meta ; pour les clients, App Review obligatoire. À ajouter dans
+// META_EXTRA_SCOPES (séparés par des virgules) une fois accordés.
+const BASE_SCOPES = [
   'pages_show_list',
   'pages_read_engagement',
   'pages_manage_posts',
@@ -17,7 +21,10 @@ const SCOPES = [
   'business_management',
   'instagram_basic',
   'instagram_content_publish',
-].join(',');
+];
+const SCOPES = Array.from(new Set(BASE_SCOPES.concat(
+  (process.env.META_EXTRA_SCOPES ?? '').split(',').map((x) => x.trim()).filter(Boolean),
+))).join(',');
 
 export async function POST(req: NextRequest) {
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');

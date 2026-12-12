@@ -9,11 +9,12 @@ export type Platform = 'youtube' | 'facebook' | 'instagram' | 'tiktok';
 export type Privacy = 'public' | 'unlisted' | 'private';
 export type PublishResult = { ok: boolean; url?: string; draft?: boolean; error?: string };
 
-type Target = { id: string; platform: string; caption: string; hashtags: string };
+type Target = { id: string; platform: string; caption: string; hashtags: string; account_id?: string | null };
 type Post = { id: string; title: string; media_url: string; content_post_targets: Target[] };
 type Account = {
+  id: string; created_at?: string;
   access_token: string; refresh_token: string; token_expires_at: string | null;
-  external_id: string; meta: { page_id?: string; ig_user_id?: string } | null;
+  external_id: string; meta: { page_id?: string; ig_user_id?: string; connect_facebook?: boolean; connect_instagram?: boolean } | null;
 };
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
@@ -23,17 +24,25 @@ const accountPlatform = (p: Platform) => (p === 'facebook' || p === 'instagram' 
 async function loadContext(sb: SupabaseClient, userId: string, postId: string, platform: Platform) {
   const { data: post } = await sb
     .from('content_posts')
-    .select('id,title,media_url,content_post_targets(id,platform,caption,hashtags)')
+    .select('id,title,media_url,content_post_targets(*)')
     .eq('id', postId).eq('user_id', userId).single();
   if (!post) throw new Error('Post introuvable.');
   const p = post as Post;
   const target = p.content_post_targets.find((t) => t.platform === platform);
   if (!target) throw new Error(`Aucune cible ${platform} sur ce post.`);
   if (!p.media_url) throw new Error('Ajoute une vidéo avant de publier.');
-  const { data: acc } = await sb.from('social_accounts')
-    .select('*').eq('user_id', userId).eq('platform', accountPlatform(platform)).maybeSingle();
+  // 12/12 : plusieurs comptes par réseau. Le compte choisi sur la cible (account_id,
+  // colonne ajoutée par la migration du 12/12) ; sinon le premier compte du réseau qui
+  // couvre cette surface (comportement d'avant : un seul compte par réseau).
+  const { data: accRows } = await sb.from('social_accounts')
+    .select('*').eq('user_id', userId).eq('platform', accountPlatform(platform))
+    .order('created_at', { ascending: true }).limit(20);
+  const list = (accRows ?? []) as Account[];
+  const covers = (a: Account) => platform === 'instagram' ? !!a.meta?.ig_user_id && a.meta?.connect_instagram !== false
+    : platform === 'facebook' ? a.meta?.connect_facebook !== false : true;
+  const acc = (target.account_id ? list.find((a) => a.id === target.account_id) : undefined) ?? list.find(covers) ?? list[0];
   if (!acc) throw new Error(`${platform} n'est pas connecté.`);
-  return { post: p, target, account: acc as Account };
+  return { post: p, target, account: acc };
 }
 
 const captionText = (t: Target) => `${(t.caption ?? '').trim()}\n\n${t.hashtags ?? ''}`.trim();
@@ -59,7 +68,7 @@ async function publishYoutube(sb: SupabaseClient, userId: string, post: Post, ta
       access_token: await encryptToken(accessToken),
       token_expires_at: new Date(Date.now() + (rt.expires_in ?? 3600) * 1000).toISOString(),
       updated_at: new Date().toISOString(),
-    }).eq('user_id', userId).eq('platform', 'youtube');
+    }).eq('id', account.id); // ce compte-là, pas toutes les chaînes YouTube de l'utilisateur
   }
 
   const caption = (target.caption ?? '').trim();

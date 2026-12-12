@@ -9,10 +9,17 @@ export const dynamic = 'force-dynamic';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-const SCOPES = [
+// youtube.readonly suffit aux statistiques par vidéo (relevé quotidien). Pour les vues
+// jour par jour et le temps de visionnage, ajouter
+// https://www.googleapis.com/auth/yt-analytics.readonly dans YOUTUBE_EXTRA_SCOPES (scope
+// sensible : Google demande la vérification de l'app avant de l'ouvrir à tous).
+const BASE_SCOPES = [
   'https://www.googleapis.com/auth/youtube.upload',
   'https://www.googleapis.com/auth/youtube.readonly',
-].join(' ');
+];
+const SCOPES = Array.from(new Set(BASE_SCOPES.concat(
+  (process.env.YOUTUBE_EXTRA_SCOPES ?? '').split(/[\s,]+/).map((x) => x.trim()).filter(Boolean),
+))).join(' ');
 
 export async function POST(req: NextRequest) {
   const token = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '');
@@ -32,7 +39,8 @@ export async function POST(req: NextRequest) {
     response_type: 'code',
     scope: SCOPES,
     access_type: 'offline',
-    prompt: 'consent',
+    // select_account : choisir la chaîne à chaque fois (plusieurs chaînes par utilisateur).
+    prompt: 'consent select_account',
     include_granted_scopes: 'true',
     state,
   });
