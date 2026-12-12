@@ -7,7 +7,7 @@
 // 6. enregistrer (dédoublonné par notificationUUID : Apple renvoie jusqu'à 5 fois) ; 7. envoyer
 // selon les préférences ; 8. répondre 200 (Apple réessaie sur toute autre réponse).
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { classifyNotification, expirationReason, wants, type AppleRenewal, type AppleTx, type DestinationRow } from '@/lib/alerts/catalog';
+import { checkTarget, classifyNotification, expirationReason, wants, type AppleRenewal, type AppleTx, type DestinationRow } from '@/lib/alerts/catalog';
 import type { AlertEvent } from '@/lib/alerts/messages';
 import { verifyNotification, AppleJwsError, type VerifyOptions } from './apple-jws';
 import { APP_ORIGIN, defaultInApp, deliver } from './deliver';
@@ -18,6 +18,9 @@ const missing = (e: { code?: string; message?: string } | null) =>
   !!e && (['42P01', '42703', 'PGRST204', 'PGRST205'].includes(e.code ?? '') || /does not exist|could not find the (table|column)/i.test(e.message ?? ''));
 
 async function forward(url: string, raw: string): Promise<string> {
+  // Même garde que les webhooks : https, aucune adresse interne (la colonne s'écrit aussi par l'API).
+  const bad = checkTarget('webhook', url, process.env.NODE_ENV !== 'production');
+  if (bad) return `transfert impossible : ${bad}`;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
