@@ -436,12 +436,13 @@ alter table public.creator_reads enable row level security;
 alter table public.creator_social_tokens enable row level security;
 alter table public.creator_link_clicks enable row level security;
 
--- Campagnes : le développeur fait tout sur les siennes ; un créateur inscrit (même en attente) lit la sienne.
+-- Campagnes : le développeur fait tout sur les siennes ; un créateur ACCEPTÉ lit la sienne (code offert
+-- compris). En attente, il ne voit que la page publique (creator_campaign_public, sans le code).
 create policy "creator_campaigns owner all" on public.creator_campaigns for all to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid() and exists (select 1 from public.apps a where a.id = app_id and a.user_id = auth.uid()));
 create policy "creator_campaigns member read" on public.creator_campaigns for select to authenticated
-  using (exists (select 1 from public.creator_members m where m.campaign_id = creator_campaigns.id and m.user_id = auth.uid()));
+  using (public.creator_my_member(creator_campaigns.id) is not null);
 
 -- Créateurs : le développeur lit, décide (statut, motif), supprime ; le créateur lit SA fiche.
 -- La candidature passe par creator_apply() (contrôles : campagne active, compte unique, code tiré au sort).
@@ -560,6 +561,20 @@ returns table (
   from public.creator_campaigns c
   join public.apps a on a.id = c.app_id
   where c.slug = lower(p_slug) and c.status <> 'draft';
+$$;
+
+-- Les campagnes du créateur connecté, acceptées ou non (accueil de son espace, comme la liste
+-- des programmes d'un partenaire Dub).
+create or replace function public.creator_my_campaigns()
+returns table (member_id uuid, my_status text, campaign_id uuid, slug text, title text, status text,
+               app_name text, app_icon text, joined_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select m.id, m.status, c.id, c.slug, c.title, c.status, a.name, a.icon_url, m.created_at
+  from public.creator_members m
+  join public.creator_campaigns c on c.id = m.campaign_id and c.status <> 'draft'
+  join public.apps a on a.id = c.app_id
+  where m.user_id = auth.uid()
+  order by m.created_at desc;
 $$;
 
 -- Candidature (Collabstr « Submit Application », Dub « Applications ») : contrôles côté base.
@@ -696,7 +711,9 @@ $$;
 revoke all on function public.creator_apply(text, text, text, text, text, text) from public, anon;
 revoke all on function public.creator_open_dm(uuid) from public, anon;
 revoke all on function public.creator_link_tiktok(uuid, text) from public, anon;
+revoke all on function public.creator_my_campaigns() from public, anon;
 grant execute on function public.creator_campaign_public(text) to anon, authenticated;
+grant execute on function public.creator_my_campaigns() to authenticated;
 grant execute on function public.creator_apply(text, text, text, text, text, text) to authenticated;
 grant execute on function public.creator_open_dm(uuid) to authenticated;
 grant execute on function public.creator_link_tiktok(uuid, text) to authenticated;

@@ -128,7 +128,7 @@ export function CampaignPicker({ campaigns, value, onChange }: { campaigns: Camp
 
 // Onglets à compteur de Whop (« Pending 1 », « Approved 0 ») et de Dub (Applications).
 export function CountTabs<T extends string>({ tabs, value, onChange }: {
-  tabs: { id: T; label: string; count: number; icon?: React.ReactNode }[];
+  tabs: { id: T; label: string; count?: number; icon?: React.ReactNode }[];
   value: T;
   onChange: (t: T) => void;
 }) {
@@ -146,9 +146,11 @@ export function CountTabs<T extends string>({ tabs, value, onChange }: {
         >
           {t.icon}
           {t.label}
-          <span className={cn('rounded-full px-1.5 text-[11px] tabular-nums', value === t.id ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}>
-            {t.count}
-          </span>
+          {t.count != null && (
+            <span className={cn('rounded-full px-1.5 text-[11px] tabular-nums', value === t.id ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground')}>
+              {t.count}
+            </span>
+          )}
         </button>
       ))}
     </div>
