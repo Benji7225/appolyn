@@ -26,7 +26,7 @@ function Dropdown({ open, onClose, children }: {
   );
 }
 
-const iconBtn = 'h-8 w-8 rounded-lg flex items-center justify-center text-neutral-300 hover:text-white hover:bg-white/10 transition-colors';
+const iconBtn = 'h-8 w-8 shrink-0 rounded-lg flex items-center justify-center text-neutral-300 hover:text-white hover:bg-white/10 transition-colors';
 
 export function Topbar({ user }: { user: User | null }) {
   const router = useRouter();
@@ -36,9 +36,9 @@ export function Topbar({ user }: { user: User | null }) {
   const signOut = async () => { await supabase.auth.signOut(); router.push('/'); };
 
   return (
-    <header className="h-14 shrink-0 bg-neutral-950 text-neutral-100 flex items-center justify-between px-4 z-30">
+    <header className="h-14 shrink-0 bg-neutral-950 text-neutral-100 flex items-center justify-between gap-2 px-4 z-30">
       {/* Brand + ouverture du menu sur mobile */}
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
         {/* Visible uniquement sous md : sur grand écran la barre latérale est
             toujours là, le bouton n'aurait rien à ouvrir. */}
         <button
@@ -56,7 +56,7 @@ export function Topbar({ user }: { user: User | null }) {
       </div>
 
       {/* Right controls */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex min-w-0 items-center gap-1.5">
         {/* Recherche rapide / palette de commandes (⌘K) */}
         <button
           onClick={() => window.dispatchEvent(new CustomEvent('appolyn:command-palette'))}
@@ -77,11 +77,11 @@ export function Topbar({ user }: { user: User | null }) {
         <NotificationsBell />
 
         {/* App switcher (far right) — also holds the account menu */}
-        <div className="relative ml-0.5">
+        <div className="relative ml-0.5 min-w-0">
           <button onClick={() => setAppOpen((v) => !v)}
-            className="flex items-center gap-2 h-8 pl-2 pr-2.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors max-w-[220px]">
+            className="flex items-center gap-2 h-8 pl-2 pr-2.5 rounded-lg bg-white/10 hover:bg-white/20 transition-colors w-full min-w-0 max-w-[220px]">
             <AppWindow className="h-4 w-4 text-neutral-300 shrink-0" />
-            <span className="text-[13px] truncate">{selectedApp?.name ?? 'Aucune app'}</span>
+            <span className="min-w-0 text-[13px] truncate">{selectedApp?.name ?? 'Aucune app'}</span>
             <ChevronDown className="h-3.5 w-3.5 text-neutral-400 shrink-0" />
           </button>
           <Dropdown open={appOpen} onClose={() => setAppOpen(false)}>

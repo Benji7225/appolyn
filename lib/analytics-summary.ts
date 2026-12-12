@@ -102,20 +102,19 @@ function cell(v: string | number): string {
 // Séparateur « ; » et virgule décimale : s'ouvre directement dans Excel en français.
 const num = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
 
-export function buildCsv(i: {
-  granularity: 'day' | 'week' | 'month';
-  rows: { date: string; downloads: number; revenue: number }[];
-  byCountry: { code: string; downloads: number; revenue: number }[];
-}): string {
-  const gran = i.granularity === 'month' ? 'mois' : i.granularity === 'week' ? 'semaine' : 'jour';
+export type CsvSection = { title?: string; header: string[]; rows: (string | number | null)[][] };
+
+// Export CSV de la page Analytics : une section par tableau (séries de la période,
+// pays, produits, devises). Nombres en virgule décimale, « ; » comme séparateur.
+export function buildCsv(sections: CsvSection[]): string {
   const lines: string[] = [];
-  lines.push(['Période (' + gran + ')', 'Téléchargements', 'Revenu'].map(cell).join(';'));
-  for (const r of i.rows) lines.push([cell(r.date), cell(r.downloads), cell(num(r.revenue))].join(';'));
-  if (i.byCountry.length) {
-    lines.push('');
-    lines.push(['Pays', 'Téléchargements', 'Revenu'].map(cell).join(';'));
-    for (const c of i.byCountry) lines.push([cell(c.code), cell(c.downloads), cell(num(c.revenue))].join(';'));
-  }
+  sections.forEach((sec, i) => {
+    if (i > 0) lines.push('');
+    if (sec.title) lines.push(cell(sec.title));
+    lines.push(sec.header.map(cell).join(';'));
+    // Un nombre sort tel quel (« -3,5 » reste un nombre ; le séparateur est « ; »).
+    for (const r of sec.rows) lines.push(r.map((v) => (v == null ? '' : typeof v === 'number' ? num(v) : cell(v))).join(';'));
+  });
   // BOM pour qu'Excel lise l'UTF-8 (accents).
-  return '﻿' + lines.join('\r\n');
+  return '\uFEFF' + lines.join('\r\n');
 }
