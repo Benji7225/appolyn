@@ -265,7 +265,7 @@ function Space({
         </div>
       )}
       {tab === 'messages' && (
-        <CreatorChat campaign={pub} appName={pub.app_name} me={{ userId, isOwner: false, memberId: member.id }} />
+        <CreatorChat campaign={pub} appName={pub.app_name} me={{ userId, isOwner: false, memberId: member.id }} className="h-[72dvh] min-h-[480px]" />
       )}
       {tab === 'brief' && (
         <div className="space-y-3">

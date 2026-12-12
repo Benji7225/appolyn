@@ -39,7 +39,7 @@ export function PortalShell({ children, user }: { children: React.ReactNode; use
           {user ? (
             <>
               <span className="hidden sm:block text-[12px] text-muted-foreground truncate max-w-[220px]">{user.email}</span>
-              <Button size="sm" variant="ghost" onClick={() => void supabase.auth.signOut()} title="Se déconnecter">
+              <Button size="sm" variant="ghost" onClick={() => void supabase.auth.signOut({ scope: 'local' })} title="Se déconnecter">
                 <LogOut className="h-3.5 w-3.5 sm:mr-1.5" /><span className="hidden sm:inline">Se déconnecter</span>
               </Button>
             </>

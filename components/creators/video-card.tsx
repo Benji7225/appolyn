@@ -8,8 +8,9 @@ import { useState } from 'react';
 import { Check, ExternalLink, Play, X } from 'lucide-react';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import {
-  ago, compact, dateFr, displayLink, money, num, parseVideoUrl, videoEarning, windowEnd, PLATFORM_LABEL, VIDEO_STATUS,
+  ago, compact, dateFr, money, num, parseVideoUrl, videoEarning, windowEnd, PLATFORM_LABEL, VIDEO_STATUS,
   type Allocation, type Campaign, type Member, type Snapshot, type Video,
 } from '@/lib/creators';
 import { Avatar, Pill } from '@/components/creators/shared';
@@ -66,8 +67,8 @@ export function VideoCard({
         </div>
       </header>
 
-      <div className="grid md:grid-cols-[minmax(0,280px)_1fr]">
-        <div className="bg-black/90 flex items-center justify-center md:min-h-[360px]">
+      <div className={cn('grid', playing ? 'md:grid-cols-[minmax(0,300px)_1fr]' : 'md:grid-cols-[200px_1fr]')}>
+        <div className="bg-black/90 flex items-center justify-center">
           {tiktokId && playing ? (
             <iframe
               src={`https://www.tiktok.com/player/v1/${tiktokId}?music_info=1&description=1`}
@@ -76,14 +77,14 @@ export function VideoCard({
               allow="encrypted-media; fullscreen"
             />
           ) : (
-            <div className="w-full aspect-[9/16] max-h-[420px] md:max-h-none flex flex-col items-center justify-center gap-3 p-4 text-center">
+            <div className="w-full h-full min-h-[150px] flex flex-col items-center justify-center gap-3 p-4 text-center">
               {tiktokId ? (
                 <button type="button" onClick={() => setPlaying(true)} className="h-14 w-14 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors" aria-label="Lire la vidéo">
                   <Play className="h-6 w-6 text-white fill-white" />
                 </button>
               ) : null}
               <a href={video.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-[12px] text-white/80 hover:text-white break-all">
-                <ExternalLink className="h-3.5 w-3.5 shrink-0" />{displayLink(video.url).slice(0, 48)}
+                <ExternalLink className="h-3.5 w-3.5 shrink-0" />Voir sur {PLATFORM_LABEL[video.platform] ?? 'la plateforme'}
               </a>
             </div>
           )}
@@ -98,7 +99,7 @@ export function VideoCard({
                 {video.views_at ? <>Relevé du {dateFr(video.views_at, true)} · {video.views_source === 'tiktok' ? 'API TikTok' : 'saisi à la main'}</> : 'Pas encore relevées'}
               </p>
             </div>
-            <div className="text-right">
+            <div className="text-right ml-auto">
               <p className="text-xs text-muted-foreground">{video.status === 'approved' ? 'Gagné' : 'Gain estimé'}</p>
               <p className="text-2xl font-semibold tracking-tight tabular-nums">{money(earned, campaign.currency)}</p>
               <p className="text-[11px] text-muted-foreground/80">

@@ -112,7 +112,7 @@ function MessageRow({
   const canDelete = !deleted && (mine || me.isOwner);
 
   return (
-    <div className={cn('group relative flex gap-3 px-4 hover:bg-muted/40', compact ? 'py-0.5' : 'pt-3 pb-0.5')}>
+    <div tabIndex={0} className={cn('group relative flex gap-3 px-4 hover:bg-muted/40 focus-within:bg-muted/40 outline-none', compact ? 'py-0.5' : 'pt-3 pb-0.5')}>
       <div className="w-9 shrink-0 flex justify-center">
         {compact
           ? <span className="text-[10px] text-muted-foreground/70 tabular-nums opacity-0 group-hover:opacity-100 leading-6">{hm(m.created_at)}</span>
@@ -159,7 +159,7 @@ function MessageRow({
         )}
       </div>
       {!editing && !deleted && (
-        <div className="absolute right-3 -top-3 flex items-center rounded-md border border-border/60 bg-card shadow-sm sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+        <div className="absolute right-3 -top-3 z-[1] flex items-center rounded-md border border-border/60 bg-card shadow-sm opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto transition-opacity">
           {confirm ? (
             <div className="flex items-center gap-1 px-2 py-1 text-[12px]">
               <span>Supprimer ?</span>
@@ -565,7 +565,7 @@ export function CreatorChat({
   );
 
   return (
-    <div className={cn('relative rounded-xl border border-border/50 bg-card overflow-hidden flex h-[calc(100dvh-240px)] min-h-[480px]', className)}>
+    <div className={cn('relative rounded-xl border border-border/50 bg-card overflow-hidden flex h-[calc(100dvh-300px)] min-h-[460px]', className)}>
       {sidebar}
       <section className={cn('flex-1 min-w-0 flex flex-col min-h-0', !mobileChat && 'hidden md:flex')}>
         {header}
