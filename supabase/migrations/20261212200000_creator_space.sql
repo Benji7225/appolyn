@@ -318,6 +318,57 @@ drop trigger if exists creator_messages_fill on public.creator_messages;
 create trigger creator_messages_fill before insert on public.creator_messages
   for each row execute function public.creator_message_fill();
 
+-- Modification d'un message : seuls le texte (par son auteur) et l'effacement changent. Le
+-- salon, l'auteur, le nom affiché et la marque « Équipe » sont figés : personne ne se fait
+-- passer pour l'équipe ni ne déplace un message dans #annonces.
+create or replace function public.creator_message_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.channel_id := old.channel_id;
+  new.campaign_id := old.campaign_id;
+  new.author_id := old.author_id;
+  new.author_name := old.author_name;
+  new.from_owner := old.from_owner;
+  new.parent_id := old.parent_id;
+  new.created_at := old.created_at;
+  if old.deleted_at is not null then
+    return old;
+  end if;
+  if new.body is distinct from old.body then
+    if auth.uid() is distinct from old.author_id then
+      new.body := old.body;
+      new.edited_at := old.edited_at;
+    else
+      new.edited_at := now();
+    end if;
+  else
+    new.edited_at := old.edited_at;
+  end if;
+  if new.deleted_at is not null then
+    new.deleted_at := now();
+    new.body := '(message supprimé)';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists creator_messages_guard on public.creator_messages;
+create trigger creator_messages_guard before update on public.creator_messages
+  for each row execute function public.creator_message_guard();
+
+create or replace function public.creator_thread_guard()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.message_id := old.message_id;
+  new.channel_id := old.channel_id;
+  new.created_by := old.created_by;
+  new.created_at := old.created_at;
+  return new;
+end;
+$$;
+drop trigger if exists creator_threads_guard on public.creator_threads;
+create trigger creator_threads_guard before update on public.creator_threads
+  for each row execute function public.creator_thread_guard();
+
 -- Relevé de vues : la vidéo garde le dernier chiffre connu (le plus récent) relevé PENDANT sa
 -- fenêtre de gains (Content Rewards : « a clip usually earns for 30 days after you submit it »).
 -- Un relevé plus tardif reste dans l'historique (courbe) sans changer les vues payées.
