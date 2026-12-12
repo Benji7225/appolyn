@@ -45,7 +45,7 @@ export function DestinationCard({
   const [open, setOpen] = useState(!!defaultOpen);
   const [openGroups, setOpenGroups] = useState<string[]>(['subscriptions', 'trials']);
   const [saved, setSaved] = useState<'' | 'saving' | 'ok' | 'error'>('');
-  const [test, setTest] = useState<{ state: 'idle' | 'sending' | 'sent' | 'failed'; detail?: string }>({ state: 'idle' });
+  const [test, setTest] = useState<{ state: 'idle' | 'sending' | 'sent' | 'failed'; detail?: string; digest?: boolean }>({ state: 'idle' });
   const [log, setLog] = useState<Delivery[] | null>(null);
   const Icon = CHANNEL_ICON[dest.channel];
 
@@ -69,12 +69,12 @@ export function DestinationCard({
   const toggleKind = (k: string, on: boolean) => save({ events: on ? Array.from(new Set([...dest.events, k])) : dest.events.filter((e) => e !== k) });
   const toggleDigest = (k: string, on: boolean) => save({ digests: on ? Array.from(new Set([...dest.digests, k])) : dest.digests.filter((e) => e !== k) });
 
-  const sendTest = async () => {
-    setTest({ state: 'sending' });
+  const sendTest = async (digest?: string) => {
+    setTest({ state: 'sending', digest: !!digest });
     try {
-      const r = await authedFetch('/api/alerts/test', { method: 'POST', body: JSON.stringify({ destinationId: dest.id || 'in_app', appId: dest.app_id ?? apps[0]?.id }) });
+      const r = await authedFetch('/api/alerts/test', { method: 'POST', body: JSON.stringify({ destinationId: dest.id || 'in_app', appId: dest.app_id ?? apps[0]?.id, digest }) });
       const j = await r.json() as { status?: string; detail?: string; error?: string };
-      setTest({ state: j.status === 'sent' ? 'sent' : 'failed', detail: j.detail ?? j.error });
+      setTest({ state: j.status === 'sent' ? 'sent' : 'failed', detail: j.detail ?? j.error, digest: !!digest });
     } catch {
       setTest({ state: 'failed', detail: 'Appolyn ne répond pas. Réessaie dans un instant.' });
     }
@@ -142,7 +142,7 @@ export function DestinationCard({
             </label>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground mb-1.5">Résumé de tes chiffres, à 9 h (heure de Paris)</p>
+            <p className="text-xs text-muted-foreground mb-1.5">Résumé de tes chiffres, envoyé dès qu&apos;Apple publie ses rapports de la veille (l&apos;après-midi, heure de Paris)</p>
             <div className="flex items-center gap-4 flex-wrap text-sm">
               {[{ id: 'daily', label: 'Quotidien' }, { id: 'weekly', label: 'Hebdomadaire (lundi)' }, { id: 'monthly', label: 'Mensuel (le 1er)' }].map((o) => (
                 <label key={o.id} className="inline-flex items-center gap-2">
@@ -188,14 +188,19 @@ export function DestinationCard({
               <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
                 <h3 className="text-sm font-medium">Derniers envois</h3>
                 <div className="flex items-center gap-2">
-                  <button type="button" className={btn} onClick={sendTest} disabled={test.state === 'sending'}>
-                    {test.state === 'sending' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Envoyer une alerte de test
+                  <button type="button" className={btn} onClick={() => sendTest()} disabled={test.state === 'sending'}>
+                    {test.state === 'sending' && !test.digest ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Envoyer une alerte de test
                   </button>
+                  {dest.digests.length > 0 && (
+                    <button type="button" className={btn} onClick={() => sendTest(dest.digests.includes('daily') ? 'daily' : dest.digests[0])} disabled={test.state === 'sending'}>
+                      {test.state === 'sending' && test.digest ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Envoyer un résumé de test
+                    </button>
+                  )}
                   <button type="button" className={btn} onClick={loadLog} aria-label="Rafraîchir"><RefreshCw className="h-3.5 w-3.5" /><span className="hidden sm:inline">Rafraîchir</span></button>
                 </div>
               </div>
-              {test.state === 'sent' && <p className="text-[13px] text-emerald-600 mb-2">Alerte de test envoyée. {test.detail}</p>}
-              {test.state === 'failed' && <p className="text-[13px] text-rose-600 mb-2">L&apos;alerte de test n&apos;est pas partie : {test.detail}</p>}
+              {test.state === 'sent' && <p className="text-[13px] text-emerald-600 mb-2">{test.digest ? 'Résumé de test envoyé, avec tes vrais chiffres.' : 'Alerte de test envoyée.'} {test.detail}</p>}
+              {test.state === 'failed' && <p className="text-[13px] text-rose-600 mb-2">{test.digest ? 'Le résumé de test n\'est pas parti' : 'L\'alerte de test n\'est pas partie'} : {test.detail}</p>}
               <div className="rounded-lg border border-border/50 overflow-x-auto">
                 <table className="w-full text-[13px] min-w-[480px]">
                   <thead className="bg-muted/40 text-muted-foreground">
@@ -216,7 +221,7 @@ export function DestinationCard({
                         <td className="px-3 py-1.5">{l.test ? '🧪 ' : ''}{kindInfo(l.kind).label}</td>
                         <td className="px-3 py-1.5">
                           <span className={l.status === 'sent' ? 'text-emerald-600' : 'text-rose-600'}>{l.status === 'sent' ? 'Envoyé' : 'Échec'}</span>
-                          {l.status === 'failed' && l.detail && <span className="block text-[11px] text-muted-foreground max-w-[260px]">{l.detail}</span>}
+                          {l.status === 'failed' && l.detail && <span className="block text-[11px] text-muted-foreground max-w-[260px]">{l.detail.replace(/^(daily|weekly|monthly|events):\S+ · /, '')}</span>}
                         </td>
                         <td className="px-3 py-1.5 text-muted-foreground">{/sandbox/i.test(l.environment) ? 'Sandbox' : 'Production'}</td>
                         <td className="px-3 py-1.5 text-muted-foreground">{new Date(l.created_at).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td>

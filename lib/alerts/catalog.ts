@@ -67,7 +67,11 @@ export const KINDS: KindInfo[] = [
 
 const BY_KIND: Record<string, KindInfo> = Object.fromEntries(KINDS.map((k) => [k.kind, k]));
 
+// Résumés (journal des envois) : quotidien, hebdomadaire, mensuel, comme les rapports d'Adapty.
+const DIGEST_LABEL: Record<string, string> = { digest_daily: 'Résumé quotidien', digest_weekly: 'Résumé hebdomadaire', digest_monthly: 'Résumé mensuel', digest_events: 'Alertes de la veille' };
+
 export function kindInfo(kind: string): KindInfo {
+  if (DIGEST_LABEL[kind]) return { kind: kind as AlertKind, group: 'other', label: DIGEST_LABEL[kind], badge: 'RÉSUMÉ', emoji: '📊', tone: 'neutral', revenue: false, payment: false, apple: '' };
   return BY_KIND[kind] ?? { kind: kind as AlertKind, group: 'other', label: 'Autre événement', badge: 'AUTRE', emoji: '🔔', tone: 'neutral', revenue: false, payment: false, apple: kind };
 }
 

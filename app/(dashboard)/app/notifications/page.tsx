@@ -291,9 +291,9 @@ export default function AlertsFeedPage() {
                 Revenus : rapport de ventes Apple{sales?.to ? ` du ${dayLabel(sales.to)}` : ''}. MRR et abonnements : rapport d&apos;abonnements{sub?.date ? ` du ${dayLabel(sub.date)}` : ''}. « - » : pas encore publié par Apple.
               </p>
               <div className="mt-4 rounded-lg bg-muted/40 p-3 text-[12px] text-muted-foreground">
-                {live.state === 'not-installed' ? 'L\'envoi de ce résumé chaque matin à 9 h sera disponible dès l\'activation des alertes sur Appolyn.'
+                {live.state === 'not-installed' ? 'L\'envoi de ce résumé chaque jour, dès qu\'Apple publie ses rapports, sera disponible dès l\'activation des alertes sur Appolyn.'
                   : digestTargets === null ? 'Chargement des destinations…'
-                  : digestTargets.length ? `Envoyé chaque matin à 9 h à : ${digestTargets.join(', ')}.`
+                  : digestTargets.length ? `Envoyé chaque jour, dès qu'Apple publie ses rapports de la veille, à : ${digestTargets.join(', ')}.`
                   : <>Personne ne reçoit encore ce résumé. <Link href="/app/notifications/reglages" className="text-primary font-medium hover:underline">Choisir où l&apos;envoyer</Link></>}
               </div>
             </section>

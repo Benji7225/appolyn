@@ -56,44 +56,65 @@ async function post(url: string, body: unknown, headers: Record<string, string> 
 
 export type DeliveryResult = { status: 'sent' | 'failed'; detail: string };
 
-async function send(sb: SupabaseClient, d: DestinationRow, ev: AlertEvent, eventId: string | null): Promise<DeliveryResult> {
+// Un message prêt à partir, quel que soit le canal : une alerte d'événement ou un résumé.
+export type Outgoing = {
+  kind: string;
+  appId: string;
+  environment: string;
+  test: boolean;
+  short: { title: string; body: string };   // cloche, push (Stripe)
+  href: string;                              // adresse complète dans Appolyn
+  tag: string;                               // regroupement des notifications push
+  slack: Record<string, unknown>;
+  discord: Record<string, unknown>;
+  webhook: Record<string, unknown>;
+  email: { subject: string; text: string; html: string };
+};
+
+export function outgoingFromEvent(ev: AlertEvent): Outgoing {
+  return {
+    kind: ev.kind, appId: ev.appId, environment: ev.environment, test: !!ev.test,
+    short: shortAlert(ev), href: ev.href ?? `${APP_ORIGIN}/app/notifications`, tag: ev.id ?? ev.kind,
+    slack: slackMessage(ev), discord: discordMessage(ev), webhook: webhookBody(ev),
+    email: emailMessage(ev, `${APP_ORIGIN}/app/notifications/reglages?canal=email`),
+  };
+}
+
+async function send(sb: SupabaseClient, d: DestinationRow, out: Outgoing, eventId: string | null): Promise<DeliveryResult> {
   const bad = checkTarget(d.channel, d.target, ALLOW_LOCAL);
   if (bad) return { status: 'failed', detail: bad };
   switch (d.channel) {
     case 'in_app': {
-      const a = shortAlert(ev);
       const { error } = await sb.from('alert_inbox').insert({
-        user_id: d.user_id, app_id: ev.appId || null, event_id: eventId, kind: ev.kind,
-        title: a.title, body: a.body, href: ev.href ? ev.href.replace(APP_ORIGIN, '') : '', test: !!ev.test,
+        user_id: d.user_id, app_id: out.appId || null, event_id: eventId, kind: out.kind,
+        title: out.short.title, body: out.short.body, href: out.href.replace(APP_ORIGIN, ''), test: out.test,
       });
       return error ? { status: 'failed', detail: error.message } : { status: 'sent', detail: 'Ajoutée à la cloche' };
     }
     case 'slack': {
-      const r = await post(d.target, slackMessage(ev));
+      const r = await post(d.target, out.slack);
       return r.status === 200 ? { status: 'sent', detail: 'Slack a répondu 200' } : { status: 'failed', detail: `Slack a répondu ${r.status} ${r.text}`.trim() };
     }
     case 'discord': {
-      const r = await post(d.target, discordMessage(ev));
+      const r = await post(d.target, out.discord);
       return r.status === 200 || r.status === 204 ? { status: 'sent', detail: `Discord a répondu ${r.status}` } : { status: 'failed', detail: `Discord a répondu ${r.status} ${r.text}`.trim() };
     }
     case 'webhook': {
-      const r = await post(d.target, webhookBody(ev), d.auth_header ? { Authorization: d.auth_header } : {});
+      const r = await post(d.target, out.webhook, d.auth_header ? { Authorization: d.auth_header } : {});
       return r.status >= 200 && r.status < 300 ? { status: 'sent', detail: `Ton serveur a répondu ${r.status}` } : { status: 'failed', detail: `Ton serveur a répondu ${r.status}` };
     }
     case 'email': {
       const p = emailProvider();
       if (!p) return { status: 'failed', detail: 'Envoi d\'e-mails pas encore branché sur Appolyn (clé RESEND_API_KEY absente).' };
-      const m = emailMessage(ev, `${APP_ORIGIN}/app/notifications/reglages?canal=email`);
       const to = d.target.split(',').map((s) => s.trim()).filter(Boolean);
-      const r = await post(`${p.base}/emails`, { from: p.from, to, subject: m.subject, html: m.html, text: m.text }, { Authorization: `Bearer ${p.key}` });
+      const r = await post(`${p.base}/emails`, { from: p.from, to, subject: out.email.subject, html: out.email.html, text: out.email.text }, { Authorization: `Bearer ${p.key}` });
       return r.status >= 200 && r.status < 300 ? { status: 'sent', detail: `Envoyé à ${to.length} adresse(s)` } : { status: 'failed', detail: `Le service d'e-mail a répondu ${r.status}` };
     }
     case 'push': {
       const keys = vapidFromEnv();
       if (!keys) return { status: 'failed', detail: 'Push navigateur pas encore branché sur Appolyn (clés VAPID absentes).' };
       if (!d.push_subscription?.endpoint) return { status: 'failed', detail: 'Aucun navigateur abonné.' };
-      const a = shortAlert(ev);
-      const r = await sendWebPush(d.push_subscription, { title: a.title, body: a.body, url: ev.href ?? `${APP_ORIGIN}/app/notifications`, tag: ev.id ?? ev.kind }, keys);
+      const r = await sendWebPush(d.push_subscription, { title: out.short.title, body: out.short.body, url: out.href, tag: out.tag }, keys);
       if (r.gone) return { status: 'failed', detail: 'Ce navigateur n\'est plus abonné : réactive le push depuis ce navigateur.' };
       return r.ok ? { status: 'sent', detail: `Service push : ${r.status}` } : { status: 'failed', detail: `Le service push a répondu ${r.status}` };
     }
@@ -102,20 +123,26 @@ async function send(sb: SupabaseClient, d: DestinationRow, ev: AlertEvent, event
   }
 }
 
-// Envoie et écrit une ligne dans le journal (sauf pour la cloche implicite, sans id).
-export async function deliver(sb: SupabaseClient, d: DestinationRow, ev: AlertEvent, eventId: string | null): Promise<DeliveryResult> {
+// Envoie un message construit et écrit une ligne dans le journal (sauf pour la cloche implicite,
+// sans id). `note` précède le détail du journal (période d'un résumé, pour ne pas l'envoyer deux fois).
+export async function deliverOutgoing(sb: SupabaseClient, d: DestinationRow, out: Outgoing, eventId: string | null, note = ''): Promise<DeliveryResult> {
   let res: DeliveryResult;
   try {
-    res = await send(sb, d, ev, eventId);
+    res = await send(sb, d, out, eventId);
   } catch (e) {
     const msg = (e as Error).name === 'AbortError' ? 'Pas de réponse en 8 secondes.' : (e as Error).message;
     res = { status: 'failed', detail: msg.slice(0, 300) };
   }
   if (d.id) {
     await sb.from('alert_deliveries').insert({
-      user_id: d.user_id, destination_id: d.id, event_id: eventId, kind: ev.kind, environment: ev.environment,
-      status: res.status, detail: res.detail, test: !!ev.test,
+      user_id: d.user_id, destination_id: d.id, event_id: eventId, kind: out.kind, environment: out.environment,
+      status: res.status, detail: note ? `${note} · ${res.detail}` : res.detail, test: out.test,
     }).then(() => {}, () => {});
   }
   return res;
+}
+
+// Alerte d'événement : construit le message de chaque canal, envoie, écrit le journal.
+export async function deliver(sb: SupabaseClient, d: DestinationRow, ev: AlertEvent, eventId: string | null): Promise<DeliveryResult> {
+  return deliverOutgoing(sb, d, outgoingFromEvent(ev), eventId);
 }
