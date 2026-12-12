@@ -36,6 +36,8 @@ export function AddAppDialog({ onCreated, open: openProp, onOpenChange, start = 
   };
   const openApp = (a: App) => {
     created.current = null;
+    // Concurrents, mots-clés et site viennent d'être préparés : le guide de l'Accueil se relit.
+    window.dispatchEvent(new Event('appolyn:setup-changed'));
     setSelectedAppId(a.id);
     setOpen(false);
     router.push('/app');

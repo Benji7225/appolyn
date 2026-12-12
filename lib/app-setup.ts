@@ -188,7 +188,10 @@ export async function siteDraft(ascAppId: string, country: string): Promise<Site
   return d ? { name: d.name, screenshots: d.screenshots?.length ?? 0, languages: d.languages?.length ?? 0, live: d.live } : null;
 }
 
-/** Mots-clés tirés de la fiche (source « fiche » de la route des suggestions), proposés, jamais suivis d'office. */
+/**
+ * Mots-clés proposés, jamais suivis d'office : les mots et paires de ta fiche App Store, dans l'ordre de
+ * poids de la route des suggestions (titre avant description), sans les mots de 3 lettres ou moins.
+ */
 export async function proposeKeywords(appId: string, ascAppId: string, country: string, max = 8): Promise<string[]> {
   if (!ascAppId) return [];
   const r = await fetch('/api/keywords/suggestions', {
@@ -196,11 +199,7 @@ export async function proposeKeywords(appId: string, ascAppId: string, country: 
     body: JSON.stringify({ appId, ascAppId, country }),
   });
   const j = await r.json().catch(() => ({})) as { sources?: Record<string, { terms?: string[] }> };
-  const fiche = j.sources?.fiche?.terms ?? [];
-  // Les paires de mots d'abord (plus précises), puis les mots seuls, sans doublon d'un mot déjà dans une paire.
-  const pairs = fiche.filter((t) => t.includes(' '));
-  const singles = fiche.filter((t) => !t.includes(' ') && !pairs.some((p) => p.split(' ').includes(t)));
-  return [...pairs.slice(0, Math.ceil(max / 2)), ...singles].slice(0, max);
+  return (j.sources?.fiche?.terms ?? []).filter((t) => t.includes(' ') || t.length > 3).slice(0, max);
 }
 
 export async function trackKeywords(appId: string, terms: string[], country: string): Promise<number> {
@@ -213,6 +212,15 @@ export async function trackKeywords(appId: string, terms: string[], country: str
   const { error } = await supabase.from('keyword_searches').insert(rows);
   if (error) throw new Error(error.message);
   return rows.length;
+}
+
+/** Mots-clés proposés à l'ajout de l'app, gardés pour l'étape « Suis tes premiers mots-clés » du guide. */
+export type KwProposals = { country: string; terms: string[]; at: number };
+export function readKwProposals(appId: string): KwProposals | null {
+  try { const raw = localStorage.getItem(`appolyn:kw-proposals:${appId}`); return raw ? JSON.parse(raw) as KwProposals : null; } catch { return null; }
+}
+export function saveKwProposals(appId: string, country: string, terms: string[]) {
+  try { localStorage.setItem(`appolyn:kw-proposals:${appId}`, JSON.stringify({ country, terms, at: Date.now() })); } catch { /* ignore */ }
 }
 
 /* ─────────── Guide de configuration : signaux réels ─────────── */

@@ -22,6 +22,11 @@ import { useSocialAccounts } from '@/components/marketing/use-accounts';
 import { networkOf } from '@/components/marketing/networks';
 import { useSource, usePref } from '@/components/home/use-source';
 import { SetupGuide, type SetupStep } from '@/components/home/setup-guide';
+import { WelcomeStart } from '@/components/home/welcome-start';
+import { buildSetupSteps, orderedSections, SECTION_LABELS, type SetupSignals } from '@/lib/setup-steps';
+import {
+  loadSetupSignals, readGoals, proposeKeywords, trackKeywords, readKwProposals, saveKwProposals, appCountry, type KwProposals,
+} from '@/lib/app-setup';
 import { TodoList, type Todo } from '@/components/home/todo-list';
 
 // Accueil. Mise en scène copiée de :
@@ -148,6 +153,53 @@ export default function DashboardPage() {
     });
   }, [appId, appIds, loadingApps]);
   useEffect(() => { loadSignals(); }, [loadSignals]);
+
+  // ── Guide « Bien démarrer » de l'app ouverte (lib/setup-steps.ts, cochage sur vrai événement) ──
+  const [setupSig, setSetupSig] = useState<{ appId: string; sig: SetupSignals } | null>(null);
+  const [goals, setGoals] = useState<string[]>([]);
+  const [kw, setKw] = useState<KwProposals | null>(null);
+  const [kwBusy, setKwBusy] = useState(false);
+  const [kwError, setKwError] = useState<string | null>(null);
+  const loadSetup = useCallback(async () => {
+    if (loadingApps || !selectedApp) return;
+    const m = await loadSetupSignals([selectedApp]).catch(() => null);
+    if (m?.[selectedApp.id]) setSetupSig({ appId: selectedApp.id, sig: m[selectedApp.id] });
+  }, [loadingApps, selectedApp]);
+  useEffect(() => { loadSetup(); }, [loadSetup]);
+  useEffect(() => {
+    // Relu quand une app vient d'être préparée, et au retour sur l'onglet (une étape faite ailleurs se coche).
+    const again = () => { loadSetup(); };
+    const onVis = () => { if (document.visibilityState === 'visible') again(); };
+    window.addEventListener('appolyn:setup-changed', again);
+    document.addEventListener('visibilitychange', onVis);
+    return () => { window.removeEventListener('appolyn:setup-changed', again); document.removeEventListener('visibilitychange', onVis); };
+  }, [loadSetup]);
+  useEffect(() => { readGoals().then(setGoals); }, []);
+  const setupReady = !!selectedApp && setupSig?.appId === selectedApp.id;
+  const kwTracked = setupReady ? setupSig!.sig.keywords : null;
+  useEffect(() => {
+    // Les mots proposés à l'ajout de l'app ; sinon, lus sur la fiche (lecture seule) tant qu'aucun n'est suivi.
+    setKw(null); setKwError(null);
+    if (!selectedApp || kwTracked == null || kwTracked > 0) return;
+    const saved = readKwProposals(selectedApp.id);
+    if (saved?.terms.length) { setKw(saved); return; }
+    if (!selectedApp.asc_app_id) return;
+    let alive = true;
+    const country = appCountry(selectedApp);
+    proposeKeywords(selectedApp.id, selectedApp.asc_app_id, country).then((terms) => {
+      if (!alive || !terms.length) return;
+      saveKwProposals(selectedApp.id, country, terms);
+      setKw({ country, terms, at: Date.now() });
+    }).catch(() => { /* l'étape garde son lien vers Mots-clés */ });
+    return () => { alive = false; };
+  }, [selectedApp, kwTracked]);
+  const followKeywords = async () => {
+    if (!selectedApp || !kw) return;
+    setKwBusy(true); setKwError(null);
+    try { await trackKeywords(selectedApp.id, kw.terms, kw.country); await loadSetup(); }
+    catch (e) { setKwError(e instanceof Error ? e.message : 'Échec de l\'ajout.'); }
+    finally { setKwBusy(false); }
+  };
   useEffect(() => {
     // Score ASO = celui de la page App Store (calcul de référence), partagé par app.
     try { const v = ascId ? localStorage.getItem(`aso:global:${ascId}`) : null; setAsoScore(v != null && !Number.isNaN(Number(v)) ? Number(v) : null); } catch { setAsoScore(null); }
@@ -290,17 +342,26 @@ export default function DashboardPage() {
   const activity = useMemo(() => buildActivity(sub, revs), [sub, revs]);
 
   // ── Bien démarrer ──────────────────────────────────────────────────────────
-  const steps: SetupStep[] = [
-    { key: 'asc', done: !!hasCreds, title: 'Connecte App Store Connect', desc: 'Ta clé API (.p8), son Key ID et ton Issuer ID : Appolyn lit alors tes ventes, abonnements, notes et avis.', cta: { label: 'Ouvrir les réglages', href: '/app/settings' } },
-    { key: 'app', done: apps.length > 0, title: 'Ajoute ton app', desc: 'Depuis Mes apps, pour piloter son ASO, ses avis et ses utilisateurs.', cta: { label: 'Ouvrir Mes apps', href: '/app/settings/apps' } },
-    { key: 'ascid', done: !!ascId, title: 'Renseigne l\'identifiant App Store Connect', desc: 'Il relie ton app à ses vrais téléchargements, revenus et notes.', cta: { label: 'Ouvrir Mes apps', href: '/app/settings/apps' } },
-    { key: 'sdk', done: !!signals?.sdk, title: 'Branche le SDK dans ton app', desc: 'Une ligne au lancement (Appolyn.start), iOS ou Android : installations, utilisateurs et revenus, sans rien coder de plus.', cta: { label: 'Obtenir ma clé SDK', onClick: () => setSdkOpen(true) } },
-    { key: 'listing', done: (signals?.langs ?? 0) > 0, title: 'Optimise ta fiche App Store', desc: 'Titre, sous-titre, mots-clés et description, puis l\'IA améliore ton ASO.', cta: { label: 'Ouvrir ASO', href: '/app/localization' } },
-    { key: 'competitors', done: (signals?.competitors ?? 0) > 0, title: 'Ajoute des concurrents à suivre', desc: 'Leurs mots-clés et leur positionnement, pour te démarquer.', cta: { label: 'Ouvrir Concurrents', href: '/app/competitors' } },
-    { key: 'launch', done: !!signals?.launch, title: 'Prépare ton lancement', desc: 'La checklist guidée : avant, pendant et après la sortie.', cta: { label: 'Ouvrir la checklist', href: '/app/launch' } },
-    { key: 'site', done: !!signals?.site, title: 'Mets ton site en ligne', desc: 'Un vrai site pour ton app en un clic, avec tes pages légales.', cta: { label: 'Ouvrir Site', href: '/app/site' } },
-  ];
+  const steps: SetupStep[] = setupReady ? buildSetupSteps(setupSig!.sig, { keywordProposals: kw?.terms.length ?? 0 }).map((d) => ({
+    key: d.key, section: d.section, done: d.done, title: d.title, desc: d.desc,
+    cta: d.cta.action === 'sdk' ? { label: d.cta.label, onClick: () => setSdkOpen(true) }
+      : d.cta.action === 'keywords' ? { label: kwBusy ? 'Ajout…' : d.cta.label, onClick: followKeywords, busy: kwBusy }
+      : { label: d.cta.label, href: d.cta.href },
+    secondary: d.secondary,
+    aside: d.key === 'keywords' && kw?.terms.length ? <KeywordAside kw={kw} error={kwError} /> : undefined,
+  })) : [];
+  const sections = orderedSections(goals).map((k) => ({ key: k, label: SECTION_LABELS[k] }));
   const sells = (s?.totalRevenue ?? 0) > 0 || (sub?.current.activeSubscribers ?? 0) > 0;
+
+  const noApp = !loadingApps && apps.length === 0;
+  // Shopify Home : tant qu'Apple ne donne aucun chiffre, le guide passe avant les cartes.
+  const guideTop = hasCreds != null && !live;
+  const guide = !loadingApps && hasCreds != null && setupReady && steps.length > 0 ? (
+    <SetupGuide steps={steps} sections={sections} scope={selectedApp!.id}
+      title={`Bien démarrer avec ${selectedApp!.name}`}
+      subtitle="Ce guide personnalisé prépare ton app pour vendre. Chaque étape se coche toute seule dès que c'est fait."
+      collapsedByDefault={sells || (live && (sales.loading || subs.loading))} />
+  ) : null;
 
   const anyRefreshing = sales.refreshing || subs.refreshing || aa.refreshing || rating.refreshing;
   const reloadAll = () => { sales.reload(); subs.reload(); aa.reload(); rating.reload(); reviews.reload(); loadSignals(); };
@@ -313,6 +374,9 @@ export default function DashboardPage() {
           <p className="text-sm text-muted-foreground mt-1">{selectedApp ? `Ce qui a bougé pour ${selectedApp.name}, et ce qu'il y a à faire.` : 'Ta performance en un coup d\'œil.'}</p>
         </div>
       </div>
+
+      <WelcomeStart show={noApp} />
+      {guideTop && guide}
 
       {showData && (
         <>
@@ -370,12 +434,25 @@ export default function DashboardPage() {
           {DEFAULT_CARDS.map((k) => <KpiCard key={k} label={CARD_LABELS[k]} loading />)}
         </div>
       )}
-      {/* Le guide n'apparaît qu'une fois TOUT connu : jamais « Ajoute ton app » le temps que la liste charge. */}
-      {!loadingApps && hasCreds != null && signals != null && <SetupGuide steps={steps} collapsedByDefault={sells || (live && (sales.loading || subs.loading))} />}
+      {/* Le guide n'apparaît qu'une fois TOUT connu : jamais une étape cochée à tort le temps que ça charge. */}
+      {!guideTop && guide}
       <SdkModal open={sdkOpen} onClose={() => setSdkOpen(false)} />
       {apps.length > 0 && sales.savedAt && (
         <p className="text-[11px] text-muted-foreground">Ventes Apple relevées {timeAgo(sales.savedAt)} ; Apple publie la veille au plus tard.</p>
       )}
+    </div>
+  );
+}
+
+// La donnée réelle de l'étape mots-clés, à la place de l'illustration de Shopify.
+function KeywordAside({ kw, error }: { kw: KwProposals; error: string | null }) {
+  return (
+    <div className="rounded-lg border border-border/50 bg-card p-3">
+      <p className="text-[11px] text-muted-foreground mb-2">Tirés de ta fiche App Store, {countryName(kw.country)}</p>
+      <div className="flex flex-wrap gap-1.5">
+        {kw.terms.map((t) => <span key={t} className="px-2 py-0.5 rounded-md bg-accent text-[12px]">{t}</span>)}
+      </div>
+      {error && <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-2">{error}</p>}
     </div>
   );
 }

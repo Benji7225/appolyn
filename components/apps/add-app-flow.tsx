@@ -14,7 +14,7 @@ import { AppIcon } from '@/components/apps/app-icon';
 import { countryName, flagEmoji, MAIN_STOREFRONTS } from '@/lib/countries-fr';
 import {
   searchStore, lookupStore, lookupBundle, listApps, hasAscKey, listAscApps, createApp, readListing, addCompetitors,
-  refreshCompetitors, siteDraft, proposeKeywords, rememberCountry, bigIcon, looksLikeStoreId,
+  refreshCompetitors, siteDraft, proposeKeywords, saveKwProposals, rememberCountry, bigIcon, looksLikeStoreId,
   type StoreApp, type AscApp, type StoreSimilar,
 } from '@/lib/app-setup';
 import type { App } from '@/lib/database.types';
@@ -288,7 +288,7 @@ export function AddAppFlow({ start = 'where', variant = 'dialog', onCancel, onCr
       })());
       tasks.push((async () => {
         const terms = await proposeKeywords(a.id, storeId, country).catch(() => []);
-        try { localStorage.setItem(`appolyn:kw-proposals:${a.id}`, JSON.stringify({ country, terms, at: Date.now() })); } catch { /* ignore */ }
+        saveKwProposals(a.id, country, terms);
         if (!terms.length) { set('keywords', { state: 'info', detail: 'Rien de net dans ta fiche : tu les choisiras dans Mots-clés.' }); return; }
         set('keywords', { state: 'ok', detail: `${terms.length} mots proposés, tirés de ta fiche (${terms.slice(0, 3).join(', ')}…). Ils t'attendent dans le guide de l'Accueil : rien n'est suivi sans ton clic.` });
       })());

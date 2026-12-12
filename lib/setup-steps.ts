@@ -73,7 +73,7 @@ export function buildSetupSteps(s: SetupSignals, opts: { keywordProposals?: numb
       key: 'keywords', section: 'trouve', done: s.keywords > 0,
       title: 'Suis tes premiers mots-clés',
       desc: n > 0
-        ? 'Ces mots viennent de ta fiche App Store. Suis-les pour voir ton rang réel dans la recherche, chaque jour.'
+        ? 'Les mots les plus forts de ta fiche App Store, titre d\'abord. Suis-les pour voir ton rang réel dans la recherche, chaque jour.'
         : 'Les mots que tes futurs utilisateurs tapent dans l\'App Store, avec ton rang réel chaque jour.',
       cta: n > 0 ? { label: `Suivre ces ${n} mots-clés`, action: 'keywords' } : { label: 'Choisir mes mots-clés', href: '/app/keywords' },
       secondary: n > 0 ? { label: 'Choisir moi-même', href: '/app/keywords' } : undefined,
