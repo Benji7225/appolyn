@@ -138,6 +138,7 @@ create table if not exists public.creator_channels (
   check ((kind = 'dm') = (member_id is not null))
 );
 create unique index if not exists creator_channels_dm_uidx on public.creator_channels(member_id) where kind = 'dm';
+create unique index if not exists creator_channels_name_uidx on public.creator_channels(campaign_id, name) where kind = 'channel';
 create index if not exists creator_channels_campaign_idx on public.creator_channels(campaign_id);
 
 create table if not exists public.creator_messages (

@@ -17,10 +17,14 @@ async function ownedCampaign(req: NextRequest, id: string | null) {
   return { auth, campaign: c as { id: string; view_window_days: number } };
 }
 
+// État du relevé automatique : ce qui manque (dit tel quel dans l'interface) et combien de
+// créateurs acceptés ont connecté leur TikTok.
 export async function GET(req: NextRequest) {
-  const r = await ownedCampaign(req, req.nextUrl.searchParams.get('campaign'));
-  if (r.error) return r.error;
-  const { data: members } = await r.auth.sb.from('creator_members').select('tiktok_verified').eq('campaign_id', r.campaign.id).eq('status', 'approved');
+  const auth = await requireUser(req);
+  if (!auth) return NextResponse.json({ error: 'Connecte-toi d\'abord.' }, { status: 401 });
+  const id = req.nextUrl.searchParams.get('campaign') ?? '';
+  const { data: members } = await auth.sb.from('creator_members').select('tiktok_verified, creator_campaigns!inner(user_id)')
+    .eq('campaign_id', id).eq('status', 'approved').eq('creator_campaigns.user_id', auth.user.id);
   const list = (members ?? []) as { tiktok_verified: boolean }[];
   return NextResponse.json({ ...creatorTikTokReadiness(), approved: list.length, connected: list.filter((m) => m.tiktok_verified).length });
 }

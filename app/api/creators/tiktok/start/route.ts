@@ -9,7 +9,8 @@ import { creatorTikTokReadiness, extraScopes, TIKTOK_CALLBACK_PATH } from '@/app
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  if (!(await requireUser(req))) return NextResponse.json({ error: 'Connecte-toi d\'abord.' }, { status: 401 });
   return NextResponse.json(creatorTikTokReadiness());
 }
 

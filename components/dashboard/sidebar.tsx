@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   LayoutGrid, LineChart, Store, Star, Swords, Megaphone,
-  Settings, Banknote, Users, Globe, Smartphone, ChevronRight,
+  Settings, Banknote, Users, Globe, Smartphone, ChevronRight, Handshake,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -42,6 +42,7 @@ const nav: Entry[] = [
       { href: '/app/content-ideas', label: 'Idées de contenu' },
     ],
   },
+  { kind: 'item', href: '/app/creators', label: 'Créateurs', icon: Handshake },
   { kind: 'item', href: '/app/site', label: 'Site', icon: Globe },
   { kind: 'item', href: '/app/reviews', label: 'Avis', icon: Star },
   { kind: 'item', href: '/app/competitors', label: 'Concurrents', icon: Swords },
