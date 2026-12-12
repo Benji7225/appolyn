@@ -7,8 +7,8 @@
 ## ⛔ EN COURS SUR LE MAC (session de Benjamin, depuis le 11/12 au soir) : n'y touche pas
 
 Sections refaites à la main contre les vrais produits concurrents, après le verdict de Benjamin (30/100) :
-**ossature commune des pages (largeur, en-tête, chargements)**, **accueil** (`app/(dashboard)/app/page.tsx`), **analytics**, **keywords**, **localization**, **marketing** (organique, pub, connexions, `social`), **health**, **launch**, et la fonction serveur **asc-proxy**.
-Libérées le 12/12 vers 1h (refaites et poussées : 6d34c71, 98c8c7d, b403dc3) : **reviews**, **competitors**, **finance**, **site**. Tu peux y travailler, en partant de ce qui est fait (lis le code avant, ne refais pas).
+**ossature commune des pages (largeur, en-tête, chargements)**, **accueil** (`app/(dashboard)/app/page.tsx`), **analytics**, **marketing** (organique, pub, connexions, `social`), et la fonction serveur **asc-proxy**.
+Libérées le 12/12 vers 1h (refaites et poussées : 6d34c71, 98c8c7d, b403dc3, a410ccb) : **reviews**, **competitors**, **finance**, **site**, **keywords**, **localization** ; et **health**, **launch**, que personne ne refait sur le Mac (garde l'API de `lib/use-app-health.ts` telle quelle : l'accueil la lit). Tu peux y travailler, en partant de ce qui est fait (lis le code avant, ne refais pas).
 
 - ⛔ PRIORITÉ (12/12) · site · pages légales générées par questionnaire (confidentialité, conditions, mentions légales) · Storepage et Storestand (questionnaire), spec `specs/site.md` §A6 point 4 · haute
 - ⛔ PRIORITÉ (12/12) · site · page « Suppression de compte » qui suit les étapes saisies par le dev, seulement si l'app a des comptes (case du questionnaire) · AppLander (`specs/site.md` §A6 point 5) · haute
