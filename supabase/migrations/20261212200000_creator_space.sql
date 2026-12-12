@@ -49,6 +49,8 @@ create table if not exists public.creator_campaigns (
   link_mode text not null default 'appolyn' check (link_mode in ('appolyn', 'domain')),
   link_domain text not null default '',
   link_destination text not null default 'store' check (link_destination in ('store', 'redeem')),
+  -- Jeton fournisseur Apple (pt) : avec ct=c<code>, App Analytics compte les téléchargements par créateur.
+  apple_pt text not null default '' check (apple_pt ~ '^[0-9]{0,15}$'),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -467,9 +469,13 @@ create policy "creator_reads own" on public.creator_reads for all to authenticat
   using (user_id = auth.uid())
   with check (user_id = auth.uid() and public.creator_can_read_channel(channel_id));
 
--- Jetons TikTok : seulement leur propriétaire (chiffrés côté serveur avant écriture).
-create policy "creator_social_tokens own" on public.creator_social_tokens for all to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+-- Jetons TikTok : écrits SEULEMENT par le serveur (clé service, après la connexion TikTok et
+-- chiffrés) : sinon un créateur pourrait inscrire le @ d'un autre et obtenir la pastille
+-- « vérifié ». Le créateur voit et supprime les siens (déconnexion).
+create policy "creator_social_tokens own read" on public.creator_social_tokens for select to authenticated
+  using (user_id = auth.uid());
+create policy "creator_social_tokens own delete" on public.creator_social_tokens for delete to authenticated
+  using (user_id = auth.uid());
 
 -- Clics : le développeur lit ceux de ses campagnes ; le créateur lit les siens. Écriture : creator_link_hit().
 create policy "creator_link_clicks owner read" on public.creator_link_clicks for select to authenticated
@@ -616,7 +622,7 @@ $$;
 -- Lien de suivi Appolyn /r/<campagne>/<code> : compte le clic, renvoie de quoi rediriger.
 create or replace function public.creator_link_hit(
   p_slug text, p_code text, p_source text, p_country text, p_device text, p_is_bot boolean
-) returns table (r_store_url text, r_asc_app_id text, r_offer_code text, r_destination text, r_link_code text)
+) returns table (r_store_url text, r_asc_app_id text, r_offer_code text, r_destination text, r_link_code text, r_apple_pt text)
 language plpgsql security definer set search_path = public as $$
 declare
   v_c public.creator_campaigns%rowtype;
@@ -630,7 +636,7 @@ begin
   values (v_c.id, v_m.id, left(coalesce(p_source, ''), 30), left(coalesce(p_country, ''), 2),
           left(coalesce(p_device, ''), 20), coalesce(p_is_bot, false));
   return query
-    select a.store_url, a.asc_app_id, v_c.offer_code, v_c.link_destination, v_m.link_code
+    select coalesce(a.store_url, ''), coalesce(a.asc_app_id, ''), v_c.offer_code, v_c.link_destination, v_m.link_code, v_c.apple_pt
     from public.apps a where a.id = v_c.app_id;
 end;
 $$;

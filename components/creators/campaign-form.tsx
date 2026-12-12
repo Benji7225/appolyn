@@ -116,6 +116,10 @@ export function CampaignForm({
     if (d.link_mode === 'domain' && !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(d.link_domain.trim().replace(/^https?:\/\//, '').replace(/\/+$/, ''))) {
       return 'Ton domaine doit ressembler à « visionbreak.app ».';
     }
+    if (d.link_mode === 'appolyn' && d.link_destination === 'redeem' && !d.offer_code.trim()) {
+      return 'Le lien « Utiliser un code » a besoin du code offert (section Accès).';
+    }
+    if (!/^[0-9]{0,15}$/.test(d.apple_pt.trim())) return 'Le jeton fournisseur Apple ne contient que des chiffres.';
     for (const e of d.examples) {
       if (e.url.trim() && !/^https?:\/\//.test(e.url.trim())) return 'Chaque exemple doit être un lien complet (https://…).';
     }
@@ -133,6 +137,7 @@ export function CampaignForm({
       examples: d.examples.filter((e) => e.url.trim()).map((e) => ({ url: e.url.trim(), note: (e.note ?? '').trim() })),
       link_domain: d.link_domain.trim().replace(/^https?:\/\//, '').replace(/\/+$/, ''),
       offer_code: d.offer_code.trim(),
+      apple_pt: d.apple_pt.trim(),
     }, publish);
   };
 
@@ -318,6 +323,11 @@ export function CampaignForm({
                 { id: 'redeem', label: '« Utiliser un code »', hint: 'L\'App Store ouvre directement le code offert ci-dessus.' },
               ]}
             />
+            {d.link_destination === 'store' && (
+              <Field label="Jeton fournisseur Apple (pt)" hint="Facultatif. Le nombre « pt= » d'un lien de campagne créé dans App Store Connect (Analytics, Sources, Liens de campagne) : avec lui, les téléchargements de chaque créateur apparaissent dans App Analytics." className="sm:max-w-sm pt-1">
+                <Input inputMode="numeric" value={d.apple_pt} onChange={(e) => set('apple_pt', e.target.value.replace(/\D/g, ''))} placeholder="128882418" />
+              </Field>
+            )}
           </div>
         )}
       </Section>

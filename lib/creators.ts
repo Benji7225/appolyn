@@ -43,6 +43,7 @@ export type Campaign = {
   link_mode: 'appolyn' | 'domain';
   link_domain: string;
   link_destination: 'store' | 'redeem';
+  apple_pt: string;
   created_at: string;
   updated_at: string;
 };
@@ -192,6 +193,7 @@ export function defaultCampaign(): Omit<Campaign, 'id' | 'user_id' | 'app_id' | 
     link_mode: 'appolyn',
     link_domain: '',
     link_destination: 'store',
+    apple_pt: '',
   };
 }
 
