@@ -83,7 +83,7 @@ async function send(sb: SupabaseClient, d: DestinationRow, ev: AlertEvent, event
     case 'email': {
       const p = emailProvider();
       if (!p) return { status: 'failed', detail: 'Envoi d\'e-mails pas encore branché sur Appolyn (clé RESEND_API_KEY absente).' };
-      const m = emailMessage(ev, `${APP_ORIGIN}/app/notifications/reglages`);
+      const m = emailMessage(ev, `${APP_ORIGIN}/app/notifications/reglages?canal=email`);
       const to = d.target.split(',').map((s) => s.trim()).filter(Boolean);
       const r = await post(`${p.base}/emails`, { from: p.from, to, subject: m.subject, html: m.html, text: m.text }, { Authorization: `Bearer ${p.key}` });
       return r.status >= 200 && r.status < 300 ? { status: 'sent', detail: `Envoyé à ${to.length} adresse(s)` } : { status: 'failed', detail: `Le service d'e-mail a répondu ${r.status}` };
