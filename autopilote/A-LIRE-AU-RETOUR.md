@@ -1,5 +1,7 @@
 # À lire au retour (une page)
 
+> ⚠ RÉSEAU COUPÉ (12/12/2026) : les sites des éditeurs ne s'ouvrent pas depuis la veille ; l'inventaire n'avance pas. Autoriser les domaines dans les paramètres réseau de l'environnement.
+
 > Tenu à jour par l'agent à chaque passage.
 
 ## Ce qui est prêt
