@@ -316,13 +316,18 @@ drop trigger if exists creator_messages_fill on public.creator_messages;
 create trigger creator_messages_fill before insert on public.creator_messages
   for each row execute function public.creator_message_fill();
 
--- Relevé de vues : la vidéo garde le dernier chiffre connu (le plus récent).
+-- Relevé de vues : la vidéo garde le dernier chiffre connu (le plus récent) relevé PENDANT sa
+-- fenêtre de gains (Content Rewards : « a clip usually earns for 30 days after you submit it »).
+-- Un relevé plus tardif reste dans l'historique (courbe) sans changer les vues payées.
 create or replace function public.creator_snapshot_apply()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
   update public.creator_videos v
      set views = new.views, views_at = new.captured_at, views_source = new.source
-   where v.id = new.video_id and (v.views_at is null or v.views_at <= new.captured_at);
+    from public.creator_campaigns c
+   where v.id = new.video_id and c.id = v.campaign_id
+     and (v.views_at is null or v.views_at <= new.captured_at)
+     and new.captured_at <= v.submitted_at + make_interval(days => c.view_window_days);
   return new;
 end;
 $$;
