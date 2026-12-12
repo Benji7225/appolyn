@@ -49,7 +49,10 @@ export type Subscription = {
   trialStartAt: string | null;
   nonSubscription: boolean;
   events: AppleEventRow[];
+  payments: Payment[];       // encaissements datés (remboursement en négatif), pour les cohortes
 };
+
+export type Payment = { at: string; amount: number; currency: string };
 
 export type Customer = {
   key: string;               // « sdk:<id> » ou « apple:<original_transaction_id> »
@@ -83,6 +86,7 @@ export type Customer = {
   trialing: boolean;
   attributes: Record<string, string>;
   transactionIds: string[];
+  payments: Payment[];       // production seulement, datés : Apple d'abord, sinon le SDK
 };
 
 // ── Libellés (traduits de RevenueCat, captures ref/revenuecat-audiences-table.png) ────────────────────
@@ -114,14 +118,15 @@ export function buildSubscription(events: AppleEventRow[], now = Date.now()): Su
   let country: string | null = null;
   let trialStartAt: string | null = null;
   let nonSubscription = false;
+  const payments: Payment[] = [];
   for (const e of evs) {
     if (e.product_id) productId = e.product_id;
     if (e.expires_at) expiresAt = e.expires_at;
     if (e.country) country = toIso2(e.country).toUpperCase() || null;
     if (e.currency) currency = e.currency;
     if (typeof e.price === 'number' && e.price > 0) {
-      if (PAYING_KINDS.has(e.kind)) spent += e.price;
-      if (e.kind === 'refund') spent -= e.price;
+      if (PAYING_KINDS.has(e.kind)) { spent += e.price; payments.push({ at: e.occurred_at, amount: e.price, currency: e.currency }); }
+      if (e.kind === 'refund') { spent -= e.price; payments.push({ at: e.occurred_at, amount: -e.price, currency: e.currency }); }
     }
     switch (e.kind) {
       case 'trial_started': status = 'trialing'; autoRenew = 'renew'; trialStartAt = trialStartAt ?? e.occurred_at; break;
@@ -148,7 +153,7 @@ export function buildSubscription(events: AppleEventRow[], now = Date.now()): Su
     productId, status, autoRenew, expiresAt,
     startedAt: first?.occurred_at ?? '', lastEventAt: last?.occurred_at ?? '',
     sandbox: evs.some((e) => isSandboxEnv(e.environment)),
-    country, spent: Math.round(spent * 100) / 100, currency, trialStartAt, nonSubscription, events: evs,
+    country, spent: Math.round(spent * 100) / 100, currency, trialStartAt, nonSubscription, events: evs, payments,
   };
 }
 
@@ -244,6 +249,16 @@ function fromSdk(c: SdkClientRow, subs: Subscription[], tx: SdkEventRow[], attri
   const txIds = new Set<string>();
   tx.forEach((e) => { const t = str(e.properties?.transaction_id); if (t) txIds.add(t); });
   subs.forEach((s) => s.events.forEach((e) => { if (e.transaction_id) txIds.add(e.transaction_id); }));
+  // Encaissements : ceux d'Apple, puis les achats vus par le SDK qu'Apple n'a pas notifiés.
+  const appleTx = new Set<string>();
+  subs.forEach((s) => s.events.forEach((e) => { if (e.transaction_id) appleTx.add(e.transaction_id); }));
+  const payments: Payment[] = subs.filter((s) => !s.sandbox).flatMap((s) => s.payments);
+  for (const e of prodTx) {
+    const t = str(e.properties?.transaction_id);
+    if ((t && appleTx.has(t)) || !(typeof e.value === 'number' && e.value > 0) || !e.currency) continue;
+    if (e.event === 'refund') payments.push({ at: e.created_at, amount: -e.value, currency: e.currency });
+    else if (e.event !== 'trial_start') payments.push({ at: e.created_at, amount: e.value, currency: e.currency });
+  }
   return {
     key: `sdk:${c.id}`, kind: 'sdk', appUserId: (c.idfv || c.id).toUpperCase(), sdk: c, subscriptions: subs,
     status, autoRenew: best ? best.autoRenew : null,
@@ -264,7 +279,7 @@ function fromSdk(c: SdkClientRow, subs: Subscription[], tx: SdkEventRow[], attri
     sandbox: subs.some((s) => s.sandbox) || tx.some((e) => isSandboxEnv(e.properties?.environment)),
     nonSubscription: subs.some((s) => s.nonSubscription && !s.sandbox) || prodTx.some((e) => e.event === 'purchase'),
     trialing: status === 'trialing',
-    attributes, transactionIds: Array.from(txIds),
+    attributes, transactionIds: Array.from(txIds), payments,
   };
 }
 
@@ -281,6 +296,7 @@ function fromApple(s: Subscription): Customer {
     platform: 'iOS', appVersion: null, osVersion: null, device: null, language: null, source: null, confidence: null,
     sandbox: s.sandbox, nonSubscription: s.nonSubscription && !s.sandbox, trialing: s.status === 'trialing',
     attributes: {}, transactionIds: Array.from(new Set(s.events.map((e) => e.transaction_id).filter(Boolean))),
+    payments: s.sandbox ? [] : s.payments,
   };
 }
 
