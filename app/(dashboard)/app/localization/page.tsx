@@ -7,12 +7,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { X, Plus, Upload, RefreshCw, Sparkles, CircleAlert, CircleCheck as CheckCircle2, Info, Lock } from 'lucide-react';
+import Link from 'next/link';
+import { X, Plus, Upload, RefreshCw, Sparkles, CircleAlert, CircleCheck as CheckCircle2, Info, Lock, Wand2 } from 'lucide-react';
 import { useDashboard } from '@/lib/app-context';
-import { MetricRing } from '@/components/dashboard/metric-ring';
 import { Lightbox } from '@/components/dashboard/lightbox';
-import { EmptyState } from '@/components/dashboard/shell';
-import { ASC_LOCALES, LIMITS, marketWeight, cleanKeywords } from '@/lib/aso';
+import { EmptyState, SkeletonBlock } from '@/components/dashboard/shell';
+import { ASC_LOCALES, LIMITS, marketWeight, cleanKeywords, keywordFieldBudget, RANK_DEPTH } from '@/lib/aso';
+import { STOREFRONTS, indexedLocalesFor, storefrontsForLocale, countryName, scoringCountryForLocale } from '@/lib/indexed-locales';
+import { CombinationsTable } from '@/components/keywords/combinations';
+import { streamNdjson, cachedLocalizations, fetchLocalizations } from '@/components/keywords/client';
+import { MetricBar, EstimateBadge, RankCell } from '@/components/keywords/metric-bar';
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -31,8 +35,9 @@ type Loc = {
 
 type AscPayload = { versionId: string; versionState: string; editable: boolean; locales: Loc[] };
 
-type KwBreak = { term: string; difficulty: number; popularity: number; ranks: boolean; rank: number | null; verdict: string };
-type AsoData = { score: number; verdict: string; issues: string[]; keywords: KwBreak[]; weak: string[] };
+type KwBreak = { term: string; difficulty: number; popularity: number; ranks: boolean; rank: number | null; verdict: string; measured?: boolean };
+// allTerms : tous les termes du champ mots-clés ont été notés (sinon : les 10 premiers, ancien calcul).
+type AsoData = { score: number; verdict: string; issues: string[]; keywords: KwBreak[]; weak: string[]; allTerms?: boolean };
 
 const cache: Record<string, AscPayload> = {};
 // Score results kept across navigations (keyed by locale + content) so the ASO
@@ -40,6 +45,40 @@ const cache: Record<string, AscPayload> = {};
 const scoreMemo: Record<string, AsoData> = {};
 // Content fingerprint of a locale: same content -> same memo key -> instant score.
 const clientHash = (l: Loc) => `${l.title}|${l.subtitle}|${l.keywords}|${l.description.length}|${l.promotionalText}`;
+
+// Scores gardés sur l'appareil (même contenu = même score) : les cartes s'affichent
+// tout de suite à la réouverture, avant même la réponse du serveur.
+const SCORE_LS = 'appolyn.asoScores.v2';
+type ScoreStore = Record<string, { d: AsoData; at: number }>;
+const readScores = (): ScoreStore => {
+  if (typeof window === 'undefined') return {};
+  try { return JSON.parse(localStorage.getItem(SCORE_LS) ?? '{}') as ScoreStore; } catch { return {}; }
+};
+const scoreKey = (asc: string, l: Loc) => `${asc}|${l.locale}|${clientHash(l)}`;
+const storedScore = (asc: string, l: Loc): AsoData | undefined => readScores()[scoreKey(asc, l)]?.d;
+function storeScore(asc: string, l: Loc, d: AsoData) {
+  try {
+    const s = readScores();
+    s[scoreKey(asc, l)] = { d, at: Date.now() };
+    const keys = Object.keys(s);
+    if (keys.length > 300) keys.sort((a, b) => s[a].at - s[b].at).slice(0, keys.length - 300).forEach((k) => delete s[k]);
+    localStorage.setItem(SCORE_LS, JSON.stringify(s));
+  } catch { /* stockage plein : on recalculera */ }
+}
+
+// Couverture pondérée par la taille des marchés : part des 175 vitrines (pondérées) dont la
+// langue principale existe dans la fiche. Un brouillon compte moitié. Remplace l'ancien
+// « langues créées / langues App Store », qui pénalisait autant l'odia que l'allemand.
+function marketCoverage(present: Map<string, boolean>): number {
+  let tot = 0; let cov = 0;
+  for (const s of STOREFRONTS) {
+    const w = marketWeight(s);
+    tot += w;
+    const p = indexedLocalesFor(s).primary;
+    if (present.has(p)) cov += w * (present.get(p) ? 0.5 : 1);
+  }
+  return tot ? cov / tot : 0;
+}
 
 // Empreinte complète d'une langue : sert à repérer ce qui diffère de la version en ligne.
 const fullFp = (l: Loc) => [l.title, l.subtitle, l.keywords, l.description, l.promotionalText].join('\u0001');
@@ -61,7 +100,7 @@ const LABELS: Record<string, { label: string; country: string }> =
 
 const SPECIAL_FLAG: Record<string, string> = {
   ja: 'jp', ko: 'kr', el: 'gr', he: 'il', uk: 'ua', vi: 'vn', cs: 'cz', da: 'dk',
-  nb: 'no', sv: 'se', ms: 'my', hi: 'in', ca: 'es', sk: 'sk', hr: 'hr', th: 'th',
+  nb: 'no', no: 'no', sv: 'se', ms: 'my', hi: 'in', ca: 'es', sk: 'sk', hr: 'hr', th: 'th',
   hu: 'hu', id: 'id', ro: 'ro', tr: 'tr', pl: 'pl', ru: 'ru', fi: 'fi', it: 'it',
 };
 const localeMeta = (code: string): { label: string; country: string } => {
@@ -82,7 +121,7 @@ const dotColor = (s: number) => (s >= 80 ? 'bg-emerald-500' : s >= 50 ? 'bg-ambe
 // (via la couverture), pas à parts égales avec une langue publiée.
 function computeGlobalAso(
   entries: { score: number; draft: boolean }[],
-  totalLocales: number,
+  marketCov: number,
 ): { score: number; ready: boolean; quality: number; coverage: number } {
   if (entries.length === 0) return { score: 0, ready: false, quality: 0, coverage: 0 };
   let wSum = 0, wScore = 0;
@@ -92,16 +131,11 @@ function computeGlobalAso(
     wScore += w * e.score;
   }
   const quality = wSum ? wScore / wSum : 0;
-  const coverage = Math.min(1, wSum / Math.max(1, totalLocales));
+  const coverage = Math.min(1, Math.max(0, marketCov));
   // 65% du score vient de la qualité, 35% se débloque avec la couverture.
   const score = Math.round(quality * (0.65 + 0.35 * coverage));
   return { score, ready: true, quality: Math.round(quality), coverage };
 }
-
-// Rank colour: only the ranking number is coloured (green/amber), pop/diff rings
-// stay grey with black numbers.
-const rankColor = (rank: number | null) =>
-  rank == null ? 'text-muted-foreground' : rank <= 10 ? 'text-emerald-600' : rank <= 30 ? 'text-amber-600' : 'text-muted-foreground';
 
 function CharCount({ value, max }: { value: string; max: number }) {
   const over = value.length > max;
@@ -127,6 +161,17 @@ function Field({ label, value, max, onChange, hint, textarea, rows, extra }: {
     </div>
   );
 }
+
+// Réponse de get-localizations → fiches affichées.
+const toPayload = (j: { versionId: string; versionState: string; editable: boolean; localizations: { locale: string; id: string | null; infoLocalizationId: string | null; title: string; subtitle: string; keywords: string; description: string; promotionalText: string }[] }): AscPayload => ({
+  versionId: j.versionId, versionState: j.versionState, editable: j.editable,
+  locales: j.localizations.map((l) => ({
+    locale: l.locale,
+    title: l.title ?? '', subtitle: l.subtitle ?? '', keywords: l.keywords ?? '',
+    description: l.description ?? '', promotionalText: l.promotionalText ?? '',
+    localizationId: l.id, infoLocalizationId: l.infoLocalizationId,
+  })).sort((a, b) => localeMeta(a.locale).label.localeCompare(localeMeta(b.locale).label)),
+});
 
 export default function AppStorePage() {
   const { apps, selectedApp } = useDashboard();
@@ -157,64 +202,80 @@ export default function AppStorePage() {
   const [scores, setScores] = useState<Record<string, { loading: boolean; data?: AsoData }>>({});
   const scoredRef = useRef<Record<string, string>>({});
 
-  const scoreLocale = useCallback(async (l: Loc, force = false) => {
-    if (!l.title.trim() && !l.subtitle.trim() && !l.keywords.trim() && !l.description.trim()) {
-      setScores((p) => ({ ...p, [l.locale]: { loading: false, data: { score: 0, verdict: 'Langue vide', issues: [], keywords: [], weak: [] } } }));
-      return;
-    }
-    const h = clientHash(l);
-    const memoKey = `${l.locale}|${h}`;
-    if (!force && scoreMemo[memoKey]) {
-      scoredRef.current[l.locale] = h;
-      setScores((p) => ({ ...p, [l.locale]: { loading: false, data: scoreMemo[memoKey] } }));
-      return;
-    }
-    if (!force && scoredRef.current[l.locale] === h) return;
-    scoredRef.current[l.locale] = h;
-    setScores((p) => ({ ...p, [l.locale]: { loading: true, data: p[l.locale]?.data } }));
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/aso-score', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          locale: l.locale, country: localeMeta(l.locale).country, ascAppId,
-          title: l.title, subtitle: l.subtitle, keywords: l.keywords, description: l.description, promotional_text: l.promotionalText,
-        }),
-      });
-      const j = await r.json() as AsoData & { error?: string };
-      if (j.error) { setScores((p) => ({ ...p, [l.locale]: { loading: false, data: p[l.locale]?.data } })); return; }
-      scoreMemo[memoKey] = j;
-      setScores((p) => ({ ...p, [l.locale]: { loading: false, data: j } }));
-    } catch {
-      setScores((p) => ({ ...p, [l.locale]: { loading: false, data: p[l.locale]?.data } }));
-    }
+  // UN seul appel groupé pour toutes les langues (/api/keywords/aso-scores) : les scores
+  // déjà calculés partent tout de suite, les autres arrivent au fil de l'eau.
+  const fetchScores = useCallback(async (list: Loc[], mode: 'fast' | 'full', onScore: (l: Loc, d: AsoData) => void) => {
+    const byLocale = new Map(list.map((l) => [l.locale, l]));
+    await streamNdjson<{ type: string; locale: string } & AsoData>('/api/keywords/aso-scores', {
+      ascAppId, mode,
+      locales: list.map((l) => ({
+        locale: l.locale, legacyCountry: localeMeta(l.locale).country,
+        title: l.title, subtitle: l.subtitle, keywords: l.keywords, description: l.description, promotional_text: l.promotionalText,
+      })),
+    }, (msg) => {
+      if (msg.type !== 'score') return;
+      const l = byLocale.get(msg.locale);
+      if (!l) return;
+      const d: AsoData = { score: msg.score, verdict: msg.verdict, issues: msg.issues ?? [], keywords: msg.keywords ?? [], weak: msg.weak ?? [], allTerms: msg.allTerms };
+      onScore(l, d);
+    });
   }, [ascAppId]);
 
-  const scoreAll = useCallback(async (list: Loc[]) => {
-    const targets = list.filter((l) => l.title.trim() || l.subtitle.trim() || l.keywords.trim() || l.description.trim());
-    let i = 0;
-    const worker = async () => { while (i < targets.length) { await scoreLocale(targets[i++]); } };
-    await Promise.all(Array.from({ length: Math.min(3, targets.length) }, worker));
-  }, [scoreLocale]);
+  const scoreAll = useCallback(async (list: Loc[], mode: 'fast' | 'full' = 'fast', force = false) => {
+    const instant: Record<string, { loading: boolean; data?: AsoData }> = {};
+    const todo: Loc[] = [];
+    // Déjà connues : affichées tout de suite, puis revérifiées en fond dans le même appel
+    // (le serveur répond depuis son cache), pour qu'une note périmée ne reste pas affichée.
+    const revalidate: Loc[] = [];
+    for (const l of list) {
+      if (!l.title.trim() && !l.subtitle.trim() && !l.keywords.trim() && !l.description.trim()) {
+        instant[l.locale] = { loading: false, data: { score: 0, verdict: 'Langue vide', issues: [], keywords: [], weak: [], allTerms: true } };
+        continue;
+      }
+      const h = clientHash(l);
+      const memoKey = `${l.locale}|${h}`;
+      const known = scoreMemo[memoKey] ?? (ascAppId ? storedScore(ascAppId, l) : undefined);
+      if (known && !scoreMemo[memoKey]) scoreMemo[memoKey] = known;
+      if (!force && known && (mode === 'fast' || known.allTerms)) {
+        if (scoredRef.current[l.locale] !== h) revalidate.push(l);
+        scoredRef.current[l.locale] = h;
+        instant[l.locale] = { loading: false, data: known };
+        continue;
+      }
+      if (!force && mode === 'fast' && scoredRef.current[l.locale] === h) continue;
+      scoredRef.current[l.locale] = h;
+      instant[l.locale] = { loading: true, data: known };
+      todo.push(l);
+    }
+    if (Object.keys(instant).length) setScores((p) => {
+      const n = { ...p };
+      for (const [k, v] of Object.entries(instant)) n[k] = { loading: v.loading, data: v.data ?? p[k]?.data };
+      return n;
+    });
+    if (!todo.length && !revalidate.length) return;
+    try {
+      await fetchScores([...todo, ...revalidate], mode, (l, d) => {
+        scoreMemo[`${l.locale}|${clientHash(l)}`] = d;
+        if (ascAppId) storeScore(ascAppId, l, d);
+        setScores((p) => ({ ...p, [l.locale]: { loading: false, data: d } }));
+      });
+    } catch { /* réseau : on garde la dernière valeur connue */ }
+    setScores((p) => {
+      const n = { ...p };
+      for (const l of todo) if (n[l.locale]?.loading) n[l.locale] = { loading: false, data: n[l.locale].data };
+      return n;
+    });
+  }, [ascAppId, fetchScores]);
+
+  const scoreLocale = useCallback((l: Loc, force = false) => scoreAll([l], 'fast', force), [scoreAll]);
 
   // Score a locale WITHOUT touching state (used to compare an AI candidate to the
-  // current version before keeping it).
+  // current version before keeping it). Toujours en mode complet : tous les termes.
   const requestScore = useCallback(async (l: Loc): Promise<AsoData | null> => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch('/api/aso-score', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${session?.access_token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          locale: l.locale, country: localeMeta(l.locale).country, ascAppId,
-          title: l.title, subtitle: l.subtitle, keywords: l.keywords, description: l.description, promotional_text: l.promotionalText,
-        }),
-      });
-      const j = await r.json() as AsoData & { error?: string };
-      return j.error ? null : j;
-    } catch { return null; }
-  }, [ascAppId]);
+    let out: AsoData | null = null;
+    try { await fetchScores([l], 'full', (_l, d) => { out = d; }); } catch { return null; }
+    return out;
+  }, [fetchScores]);
 
   useEffect(() => {
     supabase.from('asc_credentials').select('id').maybeSingle().then(({ data }) => setHasCreds(!!data));
@@ -246,44 +307,29 @@ export default function AppStorePage() {
     if (!silent) setLoading(true);
     setError('');
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const r = await fetch(`${ASC_PROXY_URL}?action=get-localizations`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${session?.access_token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ appId }),
-      });
-      const j = await r.json() as {
-        versionId?: string; versionState?: string; editable?: boolean;
-        localizations?: { locale: string; id: string | null; infoLocalizationId: string | null; title: string; subtitle: string; keywords: string; description: string; promotionalText: string }[];
-        error?: string;
-      };
-      if (j.error) { setError(j.error); setLoading(false); return; }
-      const locales: Loc[] = (j.localizations ?? []).map((l) => ({
-        locale: l.locale,
-        title: l.title ?? '', subtitle: l.subtitle ?? '', keywords: l.keywords ?? '',
-        description: l.description ?? '', promotionalText: l.promotionalText ?? '',
-        localizationId: l.id, infoLocalizationId: l.infoLocalizationId,
-      })).sort((a, b) => localeMeta(a.locale).label.localeCompare(localeMeta(b.locale).label));
-      const payload: AscPayload = { versionId: j.versionId ?? '', versionState: j.versionState ?? '', editable: !!j.editable, locales };
+      // Lecture seule (get-localizations) ; la copie locale sert aussi à Mots-clés et à l'optimiseur.
+      const payload = toPayload(await fetchLocalizations(appId));
       cache[appId] = payload;
       applyPayload(payload, appId, skip);
-      scoreAll(locales);
-    } catch {
-      setError('Connexion à App Store Connect impossible.');
+      void scoreAll(payload.locales);
+    } catch (e) {
+      setError(e instanceof Error && e.message && !/fetch/i.test(e.message) ? e.message : 'Connexion à App Store Connect impossible.');
     }
     setLoading(false);
   }, [applyPayload, scoreAll]);
 
   useEffect(() => {
     if (!ascAppId) return;
-    if (cache[ascAppId]) {
-      applyPayload(cache[ascAppId], ascAppId);
-      // Seed scores from the in-memory memo so cards show instantly on revisit,
-      // no "Analyse ASO..." flash and no re-querying iTunes for unchanged locales.
+    // Affichage immédiat : mémoire de la session, sinon dernière copie gardée sur l'appareil.
+    const shared = cachedLocalizations(ascAppId);
+    const seed = cache[ascAppId] ?? (shared ? toPayload(shared) : null);
+    if (seed) {
+      applyPayload(seed, ascAppId);
+      // Scores connus (même contenu) : affichés tout de suite, sans « Analyse ASO… ».
       const seeded: Record<string, { loading: boolean; data?: AsoData }> = {};
-      for (const l of cache[ascAppId].locales) {
-        const d = scoreMemo[`${l.locale}|${clientHash(l)}`];
-        if (d) seeded[l.locale] = { loading: false, data: d };
+      for (const l of seed.locales) {
+        const d = scoreMemo[`${l.locale}|${clientHash(l)}`] ?? storedScore(ascAppId, l);
+        if (d) { seeded[l.locale] = { loading: false, data: d }; scoreMemo[`${l.locale}|${clientHash(l)}`] = d; }
       }
       if (Object.keys(seeded).length) setScores((p) => ({ ...seeded, ...p }));
       load(ascAppId, true);
@@ -292,11 +338,21 @@ export default function AppStorePage() {
 
   useEffect(() => { locsRef.current = locs; }, [locs]);
 
+  // Fenêtre d'édition : on note TOUS les termes du champ mots-clés (pas seulement les 10 premiers).
+  useEffect(() => {
+    if (!editing) return;
+    const l = locsRef.current.find((x) => x.locale === editing);
+    if (l && hasContent(l) && !scores[editing]?.data?.allTerms) void scoreAll([l], 'full');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing]);
+
   const updateLoc = (locale: string, patch: Partial<Loc>) =>
     setLocs((prev) => prev.map((l) => (l.locale === locale ? { ...l, ...patch } : l)));
 
   const present = useMemo(() => new Set(locs.map((l) => l.locale)), [locs]);
   const missing = useMemo(() => ASC_LOCALES.filter((l) => !present.has(l.code)), [present]);
+  const presentKnown = ASC_LOCALES.length - missing.length;
+  const marketCov = useMemo(() => marketCoverage(new Map(locs.map((l) => [l.locale, !!l.isNew]))), [locs]);
 
   const asoEntries = useMemo(
     () => locs
@@ -304,7 +360,7 @@ export default function AppStorePage() {
       .map((l) => ({ score: scores[l.locale]!.data!.score as number, draft: !!l.isNew })),
     [locs, scores],
   );
-  const aso = computeGlobalAso(asoEntries, ASC_LOCALES.length);
+  const aso = computeGlobalAso(asoEntries, marketCov);
   const globalScore = aso.score;
   const globalReady = aso.ready;
 
@@ -433,9 +489,10 @@ export default function AppStorePage() {
   // as the current version, so "Améliorer" can never lower the score.
   const improveLoc = useCallback(async (locale: string): Promise<{ changes: string[]; improved: boolean; from: number; to: number }> => {
     const l = locs.find((x) => x.locale === locale);
-    const oldScore = scores[locale]?.data?.score ?? 0;
-    if (!l) return { changes: [], improved: false, from: oldScore, to: oldScore };
-    const aso = scores[locale]?.data;
+    if (!l) return { changes: [], improved: false, from: 0, to: 0 };
+    // Même calcul des deux côtés (tous les termes notés), sinon la comparaison ment.
+    const aso = scores[locale]?.data?.allTerms ? scores[locale]?.data : (await requestScore(l)) ?? scores[locale]?.data;
+    const oldScore = aso?.score ?? 0;
     const { data: { session } } = await supabase.auth.getSession();
     const r = await fetch('/api/improve-metadata', {
       method: 'POST',
@@ -540,18 +597,21 @@ export default function AppStorePage() {
   return (
     <div className="p-4 md:p-8 scrollbar-macos">
       <div className="flex items-end justify-between gap-4 mb-6 flex-wrap">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">Localisation</h1>
-          <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
+          <p className="text-sm text-muted-foreground mt-1">
             Chaque langue est un marché. Clique une carte pour éditer titre, sous-titre, mots-clés, description, texte promo et screenshots, avec sa note ASO réelle, puis publie sur l&apos;App Store en 1 clic.
           </p>
         </div>
         <div className="flex items-center gap-3 shrink-0">
+          <Button variant="outline" size="sm" className="h-12 px-4" asChild>
+            <Link href="/app/keywords/optimiser"><Wand2 className="h-4 w-4 mr-1.5 text-primary" />Optimiser par pays</Link>
+          </Button>
           {locs.length > 0 && (
             <div
               className="flex items-center gap-3 rounded-xl border border-border/40 bg-card px-4 h-12 cursor-help"
               title={globalReady
-                ? `Qualité moyenne de tes langues : ${aso.quality}/100 (les brouillons comptent à moitié). Couverture : ${Math.round(aso.coverage * 100)} % des langues App Store. Les langues non créées et les brouillons font baisser le score, mais légèrement (par la couverture), pas à parts égales avec une langue publiée.`
+                ? `Qualité moyenne de tes langues : ${aso.quality}/100 (les brouillons comptent à moitié). Couverture : ${Math.round(aso.coverage * 100)} % du marché App Store (les 175 vitrines, pondérées par leur taille, dont la langue principale existe dans ta fiche). Les langues non créées et les brouillons font baisser le score, mais légèrement (par la couverture), pas à parts égales avec une langue publiée.`
                 : 'Analyse ASO en cours…'}
             >
               <div className="flex flex-col items-end">
@@ -567,15 +627,15 @@ export default function AppStorePage() {
         <div className="bg-card border border-border/50 card-pop rounded-xl p-5 mb-6">
           <div className="flex items-center justify-between gap-4 mb-2.5 flex-wrap">
             <div>
-              <p className="text-sm font-medium">Couverture des langues</p>
+              <p className="text-sm font-medium">Couverture du marché</p>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {present.size} / {ASC_LOCALES.length} langues App Store · {missing.length} marché(s) à conquérir. Chaque langue ajoutée te rend visible sur un nouveau marché.
+                {presentKnown} / {ASC_LOCALES.length} langues App Store · {missing.length} pas encore créée{missing.length > 1 ? 's' : ''}. Tes langues sont la langue principale de vitrines qui pèsent {Math.floor(marketCov * 1000) / 10} % du marché (175 vitrines, pondérées par leur taille).
               </p>
             </div>
-            <span className="text-2xl font-semibold tabular-nums shrink-0">{Math.round((present.size / ASC_LOCALES.length) * 100)}%</span>
+            <span className="text-2xl font-semibold tabular-nums shrink-0" title="Part du marché App Store dont la langue principale existe dans ta fiche">{Math.floor(marketCov * 1000) / 10}%</span>
           </div>
           <div className="h-2 rounded-full bg-accent overflow-hidden">
-            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.max(Math.round((present.size / ASC_LOCALES.length) * 100), 2)}%` }} />
+            <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.max(Math.floor(marketCov * 1000) / 10, 2)}%` }} />
           </div>
         </div>
       )}
@@ -650,11 +710,18 @@ export default function AppStorePage() {
       )}
 
       {locs.length === 0 ? (
-        <div className="rounded-xl border border-border/40 bg-card p-10 text-center">
-          <p className="text-sm text-muted-foreground">
-            {loading ? 'Chargement de tes fiches App Store...' : 'Aucune localisation trouvée. Ajoute une langue pour commencer.'}
-          </p>
-        </div>
+        loading || hasCreds === null ? (
+          <>
+            <SkeletonBlock rows={1} className="mb-6" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+              {Array.from({ length: 8 }).map((_, i) => <SkeletonBlock key={i} rows={2} />)}
+            </div>
+          </>
+        ) : (
+          <div className="rounded-xl border border-border/40 bg-card p-10 text-center">
+            <p className="text-sm text-muted-foreground">Aucune localisation trouvée. Ajoute une langue pour commencer.</p>
+          </div>
+        )
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {locs.map((l) => {
@@ -693,7 +760,7 @@ export default function AppStorePage() {
                   {ready ? (
                     <><span className={`text-xs font-semibold ${scoreColor(sc)}`}>{sc}</span><span className="text-[11px] text-muted-foreground">/100 ASO</span></>
                   ) : (
-                    <span className="text-[11px] text-muted-foreground">Analyse ASO…</span>
+                    <span className="h-3 w-20 rounded bg-muted animate-pulse" aria-label="Note ASO en cours de calcul" />
                   )}
                 </div>
               </button>
@@ -707,7 +774,7 @@ export default function AppStorePage() {
           <div className="flex items-end justify-between gap-3 mb-3 flex-wrap">
             <div>
               <h2 className="text-sm font-medium">Marchés à conquérir <span className="text-muted-foreground font-normal">({missing.length})</span></h2>
-              <p className="text-xs text-muted-foreground mt-0.5 max-w-2xl">Ces langues ne sont pas encore sur ta fiche, <span className="text-foreground font-medium">classées par taille de marché</span> (attaque les plus gros d&apos;abord, là où est le revenu). Clique une carte pour la créer, ou génère-les toutes d&apos;un coup avec l&apos;IA.</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Ces langues ne sont pas encore sur ta fiche, <span className="text-foreground font-medium">classées par taille de marché</span> (attaque les plus gros d&apos;abord, là où est le revenu). Clique une carte pour la créer, ou génère-les toutes d&apos;un coup avec l&apos;IA.</p>
             </div>
             <Button size="sm" onClick={generateMissing} disabled={genBusy} className="h-9 shrink-0">
               {genBusy ? <><RefreshCw className="h-4 w-4 mr-1.5 animate-spin" />Génération...</> : <><Sparkles className="h-4 w-4 mr-1.5" />Générer les {missing.length} manquantes (IA)</>}
@@ -800,6 +867,30 @@ function LocaleEditor({ loc, ascAppId, aso, scoring, editable, publishing, publi
 
   const kws = aso?.keywords ?? [];
   const kwClean = loc.keywords.trim() ? cleanKeywords({ title: loc.title, subtitle: loc.subtitle, keywords: loc.keywords }) : null;
+  const budget = keywordFieldBudget({ title: loc.title, subtitle: loc.subtitle, keywords: loc.keywords });
+  const sf = storefrontsForLocale(loc.locale);
+  const sfTitle = [
+    sf.primaryIn.length ? `Langue principale : ${sf.primaryIn.map(countryName).join(', ')}.` : '',
+    sf.secondaryIn.length ? `Lue en plus : ${sf.secondaryIn.map(countryName).join(', ')}.` : '',
+  ].filter(Boolean).join(' ') || 'Aucune vitrine ne lit cette langue (table d’Apple).';
+  // Ancien calcul (10 premiers termes, rang sur 50) tant que la note complète n'est pas arrivée.
+  const depth = aso?.allTerms === false ? 50 : RANK_DEPTH;
+  // Jetons notés pendant la frappe (MobileAction) : chaque terme du champ, coloré par sa
+  // dernière note connue ; un terme tapé depuis est « à noter » jusqu'à la fermeture.
+  const noteOf = new Map(kws.map((k) => [k.term.toLowerCase(), k]));
+  const tokens = loc.keywords.split(',').map((t) => t.trim()).filter(Boolean);
+  const tokenTone = (t: string) => {
+    const k = noteOf.get(t.toLowerCase());
+    if (!k || k.measured === false) return 'border-dashed border-muted-foreground/40 text-muted-foreground';
+    if (k.rank != null && k.rank <= 10) return 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+    if (k.popularity >= 20 && k.difficulty < 75) return 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300';
+    if (k.popularity < 6) return 'border-border bg-muted text-muted-foreground';
+    return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+  };
+  const tokenTitle = (t: string) => {
+    const k = noteOf.get(t.toLowerCase());
+    return k && k.measured !== false ? `Estimation ${k.popularity} · difficulté ${k.difficulty} · ${k.rank ? `#${k.rank}` : 'non classé'}` : 'Pas encore noté : la note arrive à la fermeture de la fiche.';
+  };
 
   // Screenshots DÉDIÉS à cette langue (l'edge get-screenshots accepte un locale).
   // Chaque langue a ses propres captures sur l'App Store : on les montre ici.
@@ -833,7 +924,9 @@ function LocaleEditor({ loc, ascAppId, aso, scoring, editable, publishing, publi
           <span className="text-xl leading-none shrink-0" aria-hidden>{flagEmoji(m.country)}</span>
           <div className="min-w-0">
             <p className="text-sm font-medium truncate">{m.label}</p>
-            <p className="text-[11px] text-muted-foreground truncate">{loc.locale}{loc.isNew ? ' · nouveau brouillon' : ''}</p>
+            <p className="text-[11px] text-muted-foreground truncate cursor-help" title={sfTitle}>
+              {loc.locale}{loc.isNew ? ' · nouveau brouillon' : ''} · <Info className="inline h-3 w-3 -mt-px opacity-70" /> principale dans {sf.primaryIn.length} vitrine{sf.primaryIn.length > 1 ? 's' : ''}{sf.secondaryIn.length ? `, lue aussi dans ${sf.secondaryIn.length}` : ''}
+            </p>
           </div>
         </div>
 
@@ -871,7 +964,13 @@ function LocaleEditor({ loc, ascAppId, aso, scoring, editable, publishing, publi
           <Field label="Titre" value={loc.title} max={LIMITS.title} onChange={(v) => onChange({ title: v })} />
           <Field label="Sous-titre" value={loc.subtitle} max={LIMITS.subtitle} onChange={(v) => onChange({ subtitle: v })} />
           <Field label="Mots-clés" value={loc.keywords} max={LIMITS.keywords} onChange={(v) => onChange({ keywords: v })} hint="Séparés par des virgules, sans espace. iOS uniquement."
-            extra={kwClean && (kwClean.removed.length > 0 || kwClean.charsSaved > 0) ? (
+            extra={<>
+            {tokens.length > 0 && (
+              <div className="flex flex-wrap gap-1" aria-label="Termes du champ et leur note">
+                {tokens.map((t, i) => <span key={`${t}-${i}`} title={tokenTitle(t)} className={`rounded-md border px-1.5 py-0.5 text-[11px] cursor-help ${tokenTone(t)}`}>{t}</span>)}
+              </div>
+            )}
+            {kwClean && (kwClean.removed.length > 0 || kwClean.charsSaved > 0) ? (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-[11px] space-y-1.5">
                 <p className="text-muted-foreground">
                   {kwClean.removed.length > 0
@@ -883,15 +982,20 @@ function LocaleEditor({ loc, ascAppId, aso, scoring, editable, publishing, publi
                   <Sparkles className="h-3 w-3 mr-1.5" />Nettoyer le champ
                 </Button>
               </div>
-            ) : null} />
+            ) : null}
+            </>} />
           <Field label="Description" value={loc.description} max={LIMITS.description} onChange={(v) => onChange({ description: v })} textarea rows={8} />
           <Field label="Texte promotionnel" value={loc.promotionalText} max={LIMITS.promotional_text} onChange={(v) => onChange({ promotionalText: v })} textarea rows={3} hint="Modifiable sans nouvelle version de l'app." />
+
+          <CombinationsTable fields={{ title: loc.title, subtitle: loc.subtitle, keywords: loc.keywords }} country={scoringCountryForLocale(loc.locale)} ascAppId={ascAppId} />
 
           {/* Screenshots dédiés à CETTE langue (l'App Store stocke les captures par langue) */}
           <div className="space-y-1.5">
             <Label className="text-xs">Screenshots de cette langue</Label>
             {shots === null ? (
-              <p className="text-[11px] text-muted-foreground inline-flex items-center gap-1.5"><RefreshCw className="h-3 w-3 animate-spin" /> Chargement des captures…</p>
+              <div className="flex gap-2" aria-busy="true" aria-label="Captures en cours de lecture">
+                {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-40 w-[74px] rounded-lg bg-muted animate-pulse shrink-0" />)}
+              </div>
             ) : shots.length === 0 ? (
               <p className="text-[11px] text-muted-foreground">Aucune capture pour cette langue. Génère-les depuis la page « Screenshots » (traduction automatique des accroches dans cette langue), puis publie-les.</p>
             ) : (
@@ -910,26 +1014,39 @@ function LocaleEditor({ loc, ascAppId, aso, scoring, editable, publishing, publi
         {/* Right: your keywords with real Pop. / Diff. / Rank, then structural fixes */}
         <div className="order-1 lg:order-2 lg:sticky lg:top-0 self-start space-y-3">
           <div className="rounded-xl border border-border/40 bg-card p-3.5">
-            <p className="text-[11px] font-medium mb-2">Tes mots-clés</p>
+            <div className="flex items-baseline justify-between gap-2 mb-1">
+              <p className="text-[11px] font-medium">Tes mots-clés{kws.length > 0 && <span className="text-muted-foreground font-normal"> · {kws.length} terme{kws.length > 1 ? 's' : ''} noté{kws.length > 1 ? 's' : ''}</span>}</p>
+              {loc.keywords.trim() && (
+                <span className="text-[10px] text-muted-foreground tabular-nums shrink-0 cursor-help"
+                  title={`${budget.used}/${LIMITS.keywords} caractères utilisés. ${budget.saved} caractère(s) économisé(s) en nettoyant le champ (doublons, mots déjà dans le titre ou le sous-titre, espaces), ${budget.free} libre(s) aujourd’hui.`}>
+                  <span className={budget.saved > 0 ? 'text-amber-600 font-medium' : ''}>{budget.saved} économisé{budget.saved > 1 ? 's' : ''}</span>, {budget.free} libre{budget.free > 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
+            {aso?.allTerms === false && (
+              <p className="text-[10px] text-muted-foreground mb-1.5 inline-flex items-center gap-1"><RefreshCw className="h-2.5 w-2.5 animate-spin" />Notation de tous les termes (pas seulement les 10 premiers), rang sur 200…</p>
+            )}
             {scoring && kws.length === 0 ? (
-              <p className="text-[11px] text-muted-foreground">Analyse en cours...</p>
+              <div className="space-y-2 pt-1" aria-busy="true">
+                {Array.from({ length: 5 }).map((_, i) => <div key={i} className="flex items-center gap-2"><span className="h-3 flex-1 rounded bg-muted animate-pulse" /><span className="h-3 w-12 rounded bg-muted animate-pulse" /><span className="h-3 w-12 rounded bg-muted animate-pulse" /></div>)}
+              </div>
             ) : kws.length === 0 ? (
-              <p className="text-[11px] text-muted-foreground">Renseigne tes mots-clés pour voir leur popularité, difficulté et ton rang.</p>
+              <p className="text-[11px] text-muted-foreground">Renseigne tes mots-clés pour voir leur estimation, leur difficulté et ton rang.</p>
             ) : (
               <>
                 <div className="flex items-center gap-2 text-[9px] uppercase tracking-wide text-muted-foreground pb-1.5 mb-1 border-b border-border/40">
-                  <span className="flex-1">Mot-clé</span>
-                  <span className="w-12 text-center shrink-0">Popularité</span>
-                  <span className="w-12 text-center shrink-0">Difficulté</span>
-                  <span className="w-9 text-right shrink-0">Rang</span>
+                  <span className="flex-1 min-w-0">Mot-clé</span>
+                  <span className="w-[76px] shrink-0 inline-flex items-center gap-1">Estim. <EstimateBadge /></span>
+                  <span className="w-[76px] shrink-0">Difficulté</span>
+                  <span className="w-[76px] text-right shrink-0">Rang</span>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 max-h-[340px] overflow-y-auto scrollbar-macos pr-0.5">
                   {kws.map((k) => (
                     <div key={k.term} className="flex items-center gap-2 text-[12px]">
                       <span className="flex-1 truncate min-w-0" title={k.term}>{k.term}</span>
-                      <span className="w-12 flex justify-center shrink-0"><MetricRing score={k.popularity} tone="popularity" diameter={28} /></span>
-                      <span className="w-12 flex justify-center shrink-0"><MetricRing score={k.difficulty} tone="difficulty" diameter={28} /></span>
-                      <span className={`w-9 text-right tabular-nums font-semibold shrink-0 ${rankColor(k.rank)}`}>{k.rank ? `#${k.rank}` : '—'}</span>
+                      <span className="w-[76px] shrink-0">{k.measured === false ? <span className="text-[10px] text-muted-foreground">pas relevé</span> : <MetricBar kind="estimate" value={k.popularity} />}</span>
+                      <span className="w-[76px] shrink-0">{k.measured === false ? <span className="text-[10px] text-muted-foreground">pas relevé</span> : <MetricBar kind="difficulty" value={k.difficulty} />}</span>
+                      <span className="w-[76px] flex justify-end shrink-0"><RankCell rank={k.rank} measured={k.measured !== false} depth={depth} /></span>
                     </div>
                   ))}
                 </div>

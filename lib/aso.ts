@@ -10,11 +10,13 @@ export const LIMITS = {
   promotional_text: 170,
 } as const;
 
-// The full set of App Store Connect localizations (Apple's official locale
-// codes). Country is only used to pick a flag emoji; for languages without a
-// single obvious country we use the most representative store.
+// Les 50 langues de l'App Store (codes « locale shortcodes » de l'API App Store
+// Connect, page Apple relevée le 11/12/2026). Le pays ne sert qu'au drapeau ; pour
+// une langue parlée dans plusieurs pays, on prend la vitrine la plus représentative.
+// Norvégien = « no » (et non « nb ») : c'est le code que renvoie App Store Connect.
 export const ASC_LOCALES: { code: string; label: string; country: string }[] = [
   { code: 'ar-SA', label: 'Arabe', country: 'sa' },
+  { code: 'bn-BD', label: 'Bengali', country: 'bd' },
   { code: 'ca', label: 'Catalan', country: 'es' },
   { code: 'zh-Hans', label: 'Chinois (simplifié)', country: 'cn' },
   { code: 'zh-Hant', label: 'Chinois (traditionnel)', country: 'tw' },
@@ -31,29 +33,42 @@ export const ASC_LOCALES: { code: string; label: string; country: string }[] = [
   { code: 'fr-CA', label: 'Français (Canada)', country: 'ca' },
   { code: 'de-DE', label: 'Allemand', country: 'de' },
   { code: 'el', label: 'Grec', country: 'gr' },
+  { code: 'gu-IN', label: 'Gujarati', country: 'in' },
   { code: 'he', label: 'Hébreu', country: 'il' },
   { code: 'hi', label: 'Hindi', country: 'in' },
   { code: 'hu', label: 'Hongrois', country: 'hu' },
   { code: 'id', label: 'Indonésien', country: 'id' },
   { code: 'it', label: 'Italien', country: 'it' },
   { code: 'ja', label: 'Japonais', country: 'jp' },
+  { code: 'kn-IN', label: 'Kannada', country: 'in' },
   { code: 'ko', label: 'Coréen', country: 'kr' },
   { code: 'ms', label: 'Malais', country: 'my' },
-  { code: 'nb', label: 'Norvégien', country: 'no' },
+  { code: 'ml-IN', label: 'Malayalam', country: 'in' },
+  { code: 'mr-IN', label: 'Marathi', country: 'in' },
+  { code: 'no', label: 'Norvégien', country: 'no' },
+  { code: 'or-IN', label: 'Odia', country: 'in' },
   { code: 'pl', label: 'Polonais', country: 'pl' },
   { code: 'pt-BR', label: 'Portugais (Brésil)', country: 'br' },
   { code: 'pt-PT', label: 'Portugais (Portugal)', country: 'pt' },
+  { code: 'pa-IN', label: 'Pendjabi', country: 'in' },
   { code: 'ro', label: 'Roumain', country: 'ro' },
   { code: 'ru', label: 'Russe', country: 'ru' },
   { code: 'sk', label: 'Slovaque', country: 'sk' },
+  { code: 'sl-SI', label: 'Slovène', country: 'si' },
   { code: 'es-MX', label: 'Espagnol (Mexique)', country: 'mx' },
   { code: 'es-ES', label: 'Espagnol (Espagne)', country: 'es' },
   { code: 'sv', label: 'Suédois', country: 'se' },
+  { code: 'ta-IN', label: 'Tamoul', country: 'in' },
+  { code: 'te-IN', label: 'Télougou', country: 'in' },
   { code: 'th', label: 'Thaï', country: 'th' },
   { code: 'tr', label: 'Turc', country: 'tr' },
   { code: 'uk', label: 'Ukrainien', country: 'ua' },
+  { code: 'ur-PK', label: 'Ourdou', country: 'pk' },
   { code: 'vi', label: 'Vietnamien', country: 'vn' },
 ];
+
+/** Libellé français d'une locale App Store (repli : le code). */
+export const localeLabel = (code: string): string => ASC_LOCALES.find((l) => l.code === code)?.label ?? code;
 
 export function localeLabelForCountry(country: string): string {
   return ASC_LOCALES.find((l) => l.country === country)?.label ?? country.toUpperCase();
@@ -336,4 +351,83 @@ export function opportunityLabel(score: number): OpportunityLabel {
   if (score >= 40) return { text: 'À viser', tone: 'good' };
   if (score >= 20) return { text: 'Correct', tone: 'mid' };
   return { text: 'Difficile', tone: 'low' };
+}
+
+// ── Estimation, bandes de couleur et note d'un terme (refonte Mots-clés, 11/12/2026) ──
+
+/**
+ * La « popularité » calculée ci-dessus N'EST PAS un volume de recherche : c'est
+ * la taille (en avis) des 10 premières apps qui sortent sur le mot. Tant que la
+ * popularité Apple Ads n'est pas branchée, on l'affiche sous le nom « Estimation »
+ * avec ce texte, jamais comme une popularité.
+ */
+export const ESTIMATE_NOTE =
+  "Estimation calculée à partir des avis des 10 premières apps qui sortent sur ce mot. Ce n'est pas un volume de recherche : la popularité Apple (Apple Ads, de 5 à 100) n'est pas encore branchée.";
+
+export type Band = { label: string; tone: 'muted' | 'low' | 'mid' | 'high' | 'top' };
+
+/** Bandes de popularité d'ASO.dev : 0-5, 6-19, 20-59, 60-84, 85-100. */
+export function popularityBand(v: number): Band {
+  if (v <= 5) return { label: 'très faible', tone: 'muted' };
+  if (v <= 19) return { label: 'faible', tone: 'low' };
+  if (v <= 59) return { label: 'moyenne', tone: 'mid' };
+  if (v <= 84) return { label: 'haute', tone: 'high' };
+  return { label: 'très haute', tone: 'top' };
+}
+
+/** Bandes de difficulté d'Appfigures (0-9, 10-19, 20-59, 60-84, 85-100), rouge dès 75 (seuil d'Astro). */
+export function difficultyBand(v: number): Band & { red: boolean } {
+  const red = v >= 75;
+  if (v <= 9) return { label: 'très faible', tone: 'top', red };
+  if (v <= 19) return { label: 'faible', tone: 'high', red };
+  if (v <= 59) return { label: 'moyenne', tone: 'mid', red };
+  if (v <= 84) return { label: 'haute', tone: 'low', red };
+  return { label: 'très haute', tone: 'low', red };
+}
+
+/** Nombre de résultats demandés à la recherche App Store (iTunes Search) pour situer l'app. */
+export const RANK_DEPTH = 200;
+
+/** Libellé du rang : recherche web de l'App Store, pas la recherche personnalisée de l'iPhone. */
+export const RANK_SOURCE_NOTE =
+  "Position de ton app parmi les 200 premiers résultats de la recherche App Store (web, API iTunes Search). La recherche de l'iPhone, personnalisée et avec publicité, peut différer.";
+
+/** Valeur (0..1) d'un terme pour l'app, d'après la concurrence réelle (même règle que /api/aso-score). */
+export function termValue(difficulty: number, popularity: number, ranks: boolean): { v: number; verdict: string } {
+  let v: number;
+  let verdict: string;
+  if (difficulty <= 35) { v = 1.0; verdict = 'jouable'; }
+  else if (difficulty <= 55) { v = 0.7; verdict = 'accessible'; }
+  else if (difficulty <= 70) { v = 0.45; verdict = 'difficile'; }
+  else if (difficulty <= 85) { v = 0.25; verdict = 'très difficile'; }
+  else { v = 0.1; verdict = 'saturé'; }
+  if (ranks) { v = Math.min(1, v + 0.2); verdict = 'tu rankes'; }
+  if (popularity < 8) { v = Math.min(v, 0.5); verdict = 'peu recherché'; }
+  return { v, verdict };
+}
+
+/** Termes du champ mots-clés (séparés par des virgules), sans doublon, dans l'ordre. */
+export function keywordTerms(raw: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const piece of (raw ?? '').split(',')) {
+    const t = piece.trim().replace(/\s+/g, ' ');
+    const k = t.toLowerCase();
+    if (!t || seen.has(k)) continue;
+    seen.add(k);
+    out.push(t);
+  }
+  return out;
+}
+
+/**
+ * Indicateur « X économisés, Y libres » à la Appfigures : caractères récupérables
+ * par le nettoyage (doublons, espaces, mots déjà dans le titre ou le sous-titre,
+ * pluriels, mots génériques) et caractères encore libres sur les 100.
+ */
+export function keywordFieldBudget(f: { title: string; subtitle: string; keywords: string }): { used: number; free: number; saved: number; after: number } {
+  const used = (f.keywords ?? '').length;
+  const c = cleanKeywords(f);
+  const after = c.cleaned.length;
+  return { used, free: Math.max(0, LIMITS.keywords - used), saved: Math.max(0, used - after), after };
 }

@@ -8,4 +8,6 @@ export const APP_STORE_COUNTRIES = [
   'mv','mw','mx','my','mz','na','ne','ng','ni','nl','no','np','nr','nz','om','pa','pe','pg','ph','pk','pl','pt','pw','py','qa','ro','rs',
   'ru','rw','sa','sb','sc','se','sg','si','sk','sl','sn','sr','st','sv','sz','tc','td','th','tj','tm','tn','to','tr','tt','tw','tz','ua',
   'ug','us','uy','uz','vc','ve','vg','vn','vu','xk','ye','za','zm','zw',
+  // Ajout du 11/12/2026 : Afghanistan, présent dans la table officielle d'Apple.
+  'af',
 ];
