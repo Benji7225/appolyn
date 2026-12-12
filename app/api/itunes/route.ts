@@ -60,8 +60,10 @@ const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 type Normalized = {
   itunesId: string;
   title: string;
+  bundleId: string;
   sellerName: string;
   genre: string;
+  genreLocal: string;
   price: number;
   currency: string;
   averageRating: number | null;
@@ -73,14 +75,24 @@ type Normalized = {
   currentVersionReleaseDate: string | null;
 };
 
+// primaryGenreName est toujours en anglais ; genres[] suit la langue du storefront.
+function localGenre(r: Record<string, unknown>): string {
+  const ids = (r.genreIds as string[] | undefined) ?? [];
+  const names = (r.genres as string[] | undefined) ?? [];
+  const i = ids.indexOf(String(r.primaryGenreId ?? ''));
+  return names[i >= 0 ? i : 0] ?? '';
+}
+
 function normalize(r: Record<string, unknown>): Normalized {
   const screenshots = (r.screenshotUrls as string[] | undefined)?.length ?? 0;
   const ipad = (r.ipadScreenshotUrls as string[] | undefined)?.length ?? 0;
   return {
     itunesId: String(r.trackId ?? ''),
     title: (r.trackName as string) ?? '',
+    bundleId: (r.bundleId as string) ?? '',
     sellerName: (r.sellerName as string) ?? '',
     genre: (r.primaryGenreName as string) ?? '',
+    genreLocal: localGenre(r),
     price: (r.price as number) ?? 0,
     currency: (r.currency as string) ?? '',
     averageRating: (r.averageUserRating as number) ?? null,
@@ -217,6 +229,17 @@ export async function GET(req: NextRequest) {
         .filter((c): c is { code: string; ratingCount: number; rating: number | null } => !!c)
         .sort((a, b) => b.ratingCount - a.ratingCount);
       return NextResponse.json({ countries });
+    }
+
+    // lookup by bundle ID (ajout d'une app en développement : « If an ID matches an app
+    // that's already in a store, Superwall shows that listing »).
+    const bundle = (sp.get('bundleId') ?? '').trim();
+    if (bundle) {
+      if (!/^[A-Za-z0-9.-]{3,155}$/.test(bundle)) return NextResponse.json({ error: 'Bundle ID invalide.' }, { status: 400 });
+      const r = await fetch(`https://itunes.apple.com/lookup?bundleId=${encodeURIComponent(bundle)}&country=${country}`, { headers: { 'User-Agent': 'Appolyn/1.0' } });
+      const data = await r.json() as { results?: Record<string, unknown>[] };
+      const first = (data.results ?? [])[0];
+      return NextResponse.json({ result: first ? normalize(first) : null });
     }
 
     // lookup / detail by id or App Store URL
