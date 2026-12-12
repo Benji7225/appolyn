@@ -47,7 +47,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .select('slug, updated_at, active, pages, overrides')
       .eq('status', 'published')
       .limit(2000);
-    type SiteRow = { slug: string; updated_at: string | null; active: boolean | null; pages: Record<string, { active?: boolean }> | null; overrides: { domain?: string } | null };
+    type SiteRow = { slug: string; updated_at: string | null; active: boolean | null; pages: Record<string, { active?: boolean }> | null; overrides: { domain?: string; legal?: { account?: boolean } } | null };
     const siteRoutes: MetadataRoute.Sitemap = [];
     for (const s of (sitesData ?? []) as SiteRow[]) {
       if (s.active === false) continue;
@@ -60,7 +60,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       siteRoutes.push({ url: `${siteBase}/press`, lastModified, changeFrequency: 'monthly', priority: 0.3 });
       for (const key of PAGE_KEYS) {
         // Pages annexes actives par défaut (désactivée seulement si active === false).
-        if (s.pages?.[key]?.active !== false) {
+        const defaultOn = key === 'delete-account' ? s.overrides?.legal?.account === true : true;
+        if ((s.pages?.[key]?.active ?? defaultOn) !== false) {
           siteRoutes.push({ url: `${siteBase}/${key}`, lastModified, changeFrequency: 'monthly', priority: 0.3 });
         }
       }

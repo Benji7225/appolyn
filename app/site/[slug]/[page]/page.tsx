@@ -19,7 +19,7 @@ function frameModel(m: SiteModel): SiteModel {
 export async function generateMetadata({ params }: { params: { slug: string; page: string } }): Promise<Metadata> {
   const { site, data, model } = await loadSite(params.slug, { reviews: false });
   if (!site || site.active === false || !model || !data || !pageDef(params.page)) return { title: 'Page indisponible', robots: { index: false } };
-  const eff = effectivePage(params.page, site.pages ?? null, { name: model.shortName, seller: data.seller, description: data.description, email: site.overrides?.contactEmail });
+  const eff = effectivePage(params.page, site.pages ?? null, { name: model.shortName, seller: data.seller, description: data.description, email: site.overrides?.contactEmail, legal: site.overrides?.legal });
   if (!eff || !eff.active) return { title: 'Page indisponible', robots: { index: false } };
   return {
     title: { absolute: `${eff.title} | ${model.shortName}` },
@@ -38,7 +38,7 @@ export default async function PublicSiteAnnexPage({ params }: { params: { slug: 
   }
   if (site.active === false || !model || !data || !pageDef(params.page)) notFound();
   const email = site.overrides?.contactEmail?.trim() || '';
-  const eff = effectivePage(params.page, site.pages ?? null, { name: model.shortName, seller: data.seller, description: data.description, email });
+  const eff = effectivePage(params.page, site.pages ?? null, { name: model.shortName, seller: data.seller, description: data.description, email, legal: site.overrides?.legal });
   if (!eff || !eff.active) notFound();
 
   return (

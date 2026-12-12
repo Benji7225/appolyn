@@ -30,3 +30,13 @@ Limite connue : on ne sait pas depuis la carte si le domaine perso est validé (
 
 ## Reste / idées
 - Page Support dédiée (aujourd'hui la page Contact sert d'URL d'assistance) ; générateur de politique de confidentialité guidé par questions (sans conseil juridique) ; lien Universal Links / Smart App Banner (`apple-itunes-app`) sur le site ; mur d'avis intégrable (Testimonial.to) ; auto-détection pour l'étape « site » de `launch` ; vérification d'URL côté serveur (HEAD) avant de recommander la copie.
+
+## Pages légales par questionnaire, suppression de compte, app-ads.txt, llms.txt (12/12/2026, réseau coupé)
+
+Preuve : `autopilote/specs/site.md` §A6 points 2, 3, 5, 6 (étude faite sur le Mac, pages ouvertes). Aucun site concurrent ouvert ce soir.
+- Questionnaire à cases (confidentialité, conditions, suppression) avec aperçu en direct, texte libre possible : **Storepage** (`storepage-desktop-03..05`) et **Storestand**.
+- Conditions : contrat standard d'Apple (lien) ou texte généré : §A6 point 3.
+- Page « Supprimer mon compte » qui suit les étapes saisies, seulement si la case « compte » est cochée : **AppLander** (`applander-io-desktop-01..03`).
+- `app-ads.txt` collé par le dev et `llms.txt` généré, à la racine du site : **Storestand**, **Storepage**, **AppLander**.
+Code : `lib/site-legal.ts` (générateurs FR), `lib/site-pages.ts` (page `delete-account`, texte généré), `app/site/[slug]/app-ads.txt`, `llms.txt`, onglet « Pages annexes ». Stockage dans `published_sites.overrides` (legal, appAds) : aucune migration.
+Limite : textes juridiques génériques, non relus par un juriste ; la structure des textes reprend celle de notre outil gratuit EN (`lib/privacy-policy.ts`), pas le texte d'un concurrent.

@@ -1,3 +1,4 @@
+import type { SiteLegal } from '@/lib/site-legal';
 import { notFound } from 'next/navigation';
 import type { CSSProperties } from 'react';
 import { createClient } from '@supabase/supabase-js';
@@ -15,7 +16,7 @@ export const revalidate = 300;
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 
 type Snapshot = { title?: string; sellerName?: string; artworkUrl?: string; iconUrl?: string; description?: string; url?: string };
-type Overrides = { title?: string; description?: string; accent?: string; contactEmail?: string; domain?: string };
+type Overrides = { title?: string; description?: string; accent?: string; contactEmail?: string; domain?: string; legal?: SiteLegal };
 type Site = { asc_app_id: string; active?: boolean; pages: SitePages | null; content: Snapshot | null; overrides?: Overrides | null };
 
 async function getSite(slug: string): Promise<Site | null> {
@@ -83,7 +84,7 @@ export default async function PressPage({ params }: { params: { slug: string } }
   const hook = oneLiner(d.description);
   const about = boilerplate(d, 'fr');
 
-  const navCtx = { name: d.name, seller: d.seller, description: d.description, email };
+  const navCtx = { name: d.name, seller: d.seller, description: d.description, email, legal: site.overrides?.legal ?? null };
   const nav: NavLink[] = PAGE_DEFS.filter((p) => effectivePage(p.key, site.pages, navCtx)?.active)
     .map((p) => ({ href: `/site/${params.slug}/${p.key}`, label: p.label }));
 
