@@ -122,8 +122,11 @@ UGC et créateurs, générateurs d'apps par IA et no-code, outils de développeu
 Benjamin a passé l'environnement cloud en accès réseau complet (11/12) : la preuve d'un « comment c'est fait » est la page
 du concurrent lui-même (site, docs illustrées, changelog, démo publique), ouverte par WebFetch. Les annuaires et avis
 (G2, Capterra, Product Hunt, Reddit) disent seulement QUI est le meilleur. Si les sites des concurrents restent
-inaccessibles (ENOTFOUND partout), le pilote produit ne code rien sur une base d'articles : il écrit « réseau coupé » en
-tête de `JOURNAL.md` et de `A-LIRE-AU-RETOUR.md`, et s'arrête.
+inaccessibles (ENOTFOUND partout, constaté le 12/12 à 0h : l'environnement des routines n'a pas encore le réseau
+complet), le pilote produit écrit « réseau coupé » en tête de `JOURNAL.md` et de `A-LIRE-AU-RETOUR.md`, puis ne code
+QUE ce dont la preuve est déjà dans le dépôt : les études de `specs/` (faites sur le Mac, pages ouvertes et captures,
+acteurs et adresses), les lignes « ⛔ PRIORITÉ » de `BACKLOG-AUTO.md` qui citent une section de ces études, et les bugs
+ou incohérences. Jamais sur une base d'articles ou d'extraits WebSearch. La veille, elle, s'arrête.
 
 ## Ce qu'est Appolyn
 
