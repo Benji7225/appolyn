@@ -1,526 +1,460 @@
 'use client';
 
-import { useEffect, useState, useCallback, useMemo } from 'react';
+// ── Utilisateurs › Clients ───────────────────────────────────────────────────────────────────────────
+// Copié de RevenueCat « Customers » (étude : autopilote/specs/paywalls-utilisateurs.md §1.1) :
+// - panneau « Audiences » : 5 audiences par défaut + audiences enregistrées (capture revenuecat-audiences-*.png) ;
+// - 4 compteurs « Customers / Active Trials / Active Subscriptions / Total Revenue », « avant → après » avec un filtre ;
+// - constructeur de filtres « si / ou », recherche exacte par identifiant, « Export all » ;
+// - tableau « Customer | Subscription Status | Auto-Renewal Status | Spent | Latest Purchase », vide = « - ».
+// Données : SDK Appolyn + notifications d'Apple (app_store_events). Les rapports d'Apple, anonymes, ne donnent
+// que les compteurs : on les montre quand la liste est vide, avec leur date.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Bookmark, Download, Filter, Info, MoreHorizontal, Plus, RefreshCw, Search, Smartphone, Users, X } from 'lucide-react';
 import { useDashboard } from '@/lib/app-context';
-import { Copy, Check, Smartphone, Users, X, Download, BarChart3, TrendingUp, Megaphone } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
-import { FUNNEL_COLOR } from '@/lib/funnel';
+import { getCache, setCache } from '@/lib/cache';
+import { PageHeader, EmptyState, SkeletonBlock, SkeletonStats } from '@/components/dashboard/shell';
 import { SdkModal } from '@/components/dashboard/sdk-modal';
-import { SdkStatusBanner } from '@/components/dashboard/sdk-status';
-import { AcquisitionCard } from '@/components/clients/acquisition-card';
-import { displaySource } from '@/lib/campaign-links';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { ClientsNav, Flag, RenewBadge, StatusBadge, customerHref, money, moneySplit, relative, shortDate } from '@/components/customers/ui';
+import { FilterBuilder } from '@/components/customers/filter-builder';
+import { udb } from '@/lib/customers/db';
+import { loadCustomers, type CustomersData } from '@/lib/customers/load';
+import { isMissingTable, authedFetch, dayLabel } from '@/lib/alerts/client';
+import {
+  DEFAULT_AUDIENCES, EMPTY_FILTERS, countConditions, matchFilters, searchCustomers, toCsv, totals,
+  type Customer, type FilterSet,
+} from '@/lib/customers/model';
+import { cn } from '@/lib/utils';
 
-// New tables aren't in the generated DB types yet; access them untyped.
-const db = supabase as unknown as { from: (t: string) => any };
+type SavedAudience = { id: string; name: string; description: string; filters: FilterSet; created_at: string };
+type Snapshot = { activeSubscribers: number; activeTrials: number; date: string | null } | null;
+const PAGE = 100;
+const btn = 'inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-border bg-card text-[12px] font-medium hover:bg-accent transition-colors disabled:opacity-50';
+const primaryBtn = 'inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-primary text-primary-foreground text-[12px] font-medium hover:opacity-90 transition-opacity disabled:opacity-50';
 
-type SdkClient = {
-  id: string; idfv: string; platform: string | null;
-  device_model: string | null; device_class: string | null;
-  os_name: string | null; os_version: string | null; app_version: string | null;
-  region: string | null; language: string | null; timezone: string | null;
-  ip_country: string | null; ip_city: string | null;
-  screen_w: number | null; screen_h: number | null;
-  attributed_source: string | null; confidence: number | null;
-  purchases: number; total_revenue: number; currency: string | null; has_purchased: boolean;
-  install_date: string | null; first_seen: string; last_seen: string;
-};
-type SdkEvent = { event: string; value: number | null; currency: string | null; created_at: string; properties: Record<string, unknown> };
+export default function ClientsPage() {
+  const { selectedApp } = useDashboard();
+  const appId = selectedApp?.id ?? '';
+  const [data, setData] = useState<CustomersData | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [saved, setSaved] = useState<SavedAudience[] | null>(null);
+  const [savedState, setSavedState] = useState<'ok' | 'missing'>('ok');
+  const [audience, setAudience] = useState<string>('all');
+  const [filters, setFilters] = useState<FilterSet>(EMPTY_FILTERS);
+  const [showFilters, setShowFilters] = useState(false);
+  const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState(PAGE);
+  const [snapshot, setSnapshot] = useState<Snapshot | undefined>(undefined);
+  const [showSdk, setShowSdk] = useState(false);
+  const [saveOpen, setSaveOpen] = useState<null | { mode: 'create' | 'rename' | 'duplicate'; id?: string; name: string; description: string }>(null);
+  const [saveError, setSaveError] = useState('');
+  const [audienceQuery, setAudienceQuery] = useState('');
 
-const flagEmoji = (code?: string | null) =>
-  code && /^[A-Za-z]{2}$/.test(code)
-    ? code.toUpperCase().replace(/./g, (c) => String.fromCodePoint(127397 + c.charCodeAt(0)))
-    : '🌐';
+  // Audience choisie gardée dans l'adresse (retour depuis une fiche).
+  // Depuis Répartition : ?attr=<clé>&val=<valeur> ou ?source=<canal> ouvrent la liste déjà filtrée.
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const a = p.get('audience');
+    if (a) setAudience(a);
+    const attr = p.get('attr'); const val = p.get('val'); const source = p.get('source');
+    if (attr && val) { setFilters({ groups: [{ conditions: [{ field: 'attribute', key: attr, op: 'isAnyOf', values: [val] }] }] }); setShowFilters(true); }
+    else if (source) { setFilters({ groups: [{ conditions: [{ field: 'source', op: 'isAnyOf', values: [source] }] }] }); setShowFilters(true); }
+  }, []);
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    if (audience === 'all') u.searchParams.delete('audience'); else u.searchParams.set('audience', audience);
+    u.searchParams.delete('attr'); u.searchParams.delete('val'); u.searchParams.delete('source');
+    window.history.replaceState(null, '', u.toString());
+  }, [audience]);
 
-function timeAgo(iso: string): string {
-  const s = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-  if (s < 60) return `il y a ${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `il y a ${m}m`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `il y a ${h}h`;
-  return `il y a ${Math.floor(h / 24)}j`;
-}
+  // Clients : cache d'abord, puis rechargement.
+  useEffect(() => {
+    if (!appId) return;
+    let cancelled = false;
+    const key = `clients:${appId}`;
+    const cached = getCache<CustomersData>(key);
+    setData(cached ?? null);
+    setLoadError(false);
+    loadCustomers(appId).then((d) => { if (!cancelled) { setData(d); setCache(key, d); } })
+      .catch(() => { if (!cancelled && !cached) setLoadError(true); });
+    return () => { cancelled = true; };
+  }, [appId, reload]);
 
-// snake_case / camelCase -> libellé lisible ("adult_block" -> "Adult block").
-const humanizeKey = (k: string) =>
-  k.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^\w/, (c) => c.toUpperCase());
-const fmtVal = (v: unknown): string =>
-  typeof v === 'boolean' ? (v ? 'Oui' : 'Non')
-    : Array.isArray(v) ? v.map(String).join(', ')
-    : v == null ? '—' : String(v);
+  // Audiences enregistrées (migration du 12/12).
+  const loadSaved = useCallback(async () => {
+    if (!appId) return;
+    const { data: rows, error } = await udb.from('customer_audiences').select('id, name, description, filters, created_at').eq('app_id', appId).order('created_at', { ascending: true });
+    if (error) { setSavedState(isMissingTable(error) ? 'missing' : 'ok'); setSaved([]); return; }
+    setSavedState('ok');
+    setSaved((rows ?? []) as SavedAudience[]);
+  }, [appId]);
+  useEffect(() => { setSaved(null); loadSaved(); }, [loadSaved]);
 
-// Traduit un event SDK brut en phrase FR lisible (zéro jargon) pour le parcours
-// utilisateur : on raconte ce que la personne a fait, pas le nom technique de l'event.
-function describeEvent(e: SdkEvent): string {
-  const p = (e.properties ?? {}) as Record<string, unknown>;
-  const s = (v: unknown) => (typeof v === 'string' ? v : typeof v === 'number' ? String(v) : '');
-  const money = e.value != null ? ` (${e.value} ${e.currency ?? '€'})` : '';
-  switch (e.event) {
-    case 'launch': return 'A ouvert l’app';
-    case 'screen_view': { const n = s(p.name); return n ? `A vu l’écran « ${n} »` : 'A vu un écran'; }
-    case 'paywall_view': { const id = s(p.id); return id ? `A vu le paywall « ${id} »` : 'A vu le paywall'; }
-    case 'paywall_purchase': { const id = s(p.id); return `A acheté depuis le paywall${id ? ` « ${id} »` : ''}${money}`; }
-    case 'purchase': return `A acheté${money}`;
-    case 'subscribe': return `S’est abonné${money}`;
-    case 'renewal': return `Abonnement renouvelé${money}`;
-    case 'trial_start': return 'A démarré un essai gratuit';
-    case 'source': { const ch = s(p.channel); return ch ? `Vient de ${ch}` : 'Source d’acquisition enregistrée'; }
-    case 'notification_optin': return s(p.granted) === 'true' ? 'A accepté les notifications' : 'A refusé les notifications';
-    case 'user_property': {
-      const entry = Object.entries(p).find(([k]) => k !== '_ctx');
-      return entry ? `${humanizeKey(entry[0])} : ${fmtVal(entry[1])}` : 'A renseigné une info';
+  // Compteurs d'Apple (rapport SUBSCRIPTION), pour une liste encore vide.
+  useEffect(() => {
+    if (!appId || !selectedApp?.asc_app_id) { setSnapshot(null); return; }
+    let cancelled = false;
+    const key = `clients:apple:${appId}`;
+    const cached = getCache<Snapshot>(key);
+    setSnapshot(cached);
+    authedFetch(`/api/alerts/report-events?appId=${appId}&days=7`).then((r) => r.json()).then((j: { snapshot?: Snapshot }) => {
+      const s = j.snapshot ?? null;
+      if (!cancelled) { setSnapshot(s); setCache(key, s); }
+    }).catch(() => { if (!cancelled && cached === undefined) setSnapshot(null); });
+    return () => { cancelled = true; };
+  }, [appId, selectedApp?.asc_app_id]);
+
+  // Choisir une audience enregistrée charge ses filtres (RevenueCat : ouvrir une liste montre ses filtres).
+  const selectAudience = (id: string) => {
+    setAudience(id);
+    setLimit(PAGE);
+    const s = saved?.find((x) => x.id === id);
+    setFilters(s ? s.filters ?? EMPTY_FILTERS : EMPTY_FILTERS);
+    setShowFilters(false);
+  };
+
+  const all = useMemo(() => data?.customers ?? [], [data]);
+  const def = DEFAULT_AUDIENCES.find((a) => a.id === audience);
+  const savedSel = saved?.find((a) => a.id === audience);
+  const base = useMemo(() => (def ? all.filter(def.test) : all), [all, def]);
+  const filtered = useMemo(() => searchCustomers(base.filter((c) => matchFilters(c, filters)), search), [base, filters, search]);
+  const before = useMemo(() => totals(base), [base]);
+  const after = useMemo(() => totals(filtered), [filtered]);
+  const nCond = countConditions(filters);
+  const narrowed = nCond > 0 || search.trim() !== '';
+  const dirty = savedSel ? JSON.stringify(savedSel.filters ?? EMPTY_FILTERS) !== JSON.stringify(filters) : nCond > 0;
+  const title = def?.name ?? savedSel?.name ?? 'Tous les clients';
+  const description = def?.description ?? savedSel?.description ?? '';
+
+  const exportCsv = () => {
+    const blob = new Blob(['﻿' + toCsv(filtered)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `clients-${(selectedApp?.name ?? 'app').replace(/[^\w-]+/g, '-').toLowerCase()}-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const submitSave = async () => {
+    if (!saveOpen || !appId) return;
+    const name = saveOpen.name.trim();
+    if (!name) { setSaveError('Donne un nom à l\'audience.'); return; }
+    setSaveError('');
+    const { data: { user } } = await (await import('@/lib/supabase')).supabase.auth.getUser();
+    let res: { error: { code?: string; message?: string } | null; data?: { id: string } | null };
+    if (saveOpen.mode === 'rename' && saveOpen.id) {
+      res = await udb.from('customer_audiences').update({ name, description: saveOpen.description.trim() }).eq('id', saveOpen.id).select('id').maybeSingle();
+    } else {
+      const src = saveOpen.mode === 'duplicate' ? saved?.find((s) => s.id === saveOpen.id)?.filters ?? filters : filters;
+      res = await udb.from('customer_audiences').insert({ user_id: user?.id, app_id: appId, name, description: saveOpen.description.trim(), filters: src }).select('id').maybeSingle();
     }
-    default: return humanizeKey(e.event);
+    if (res.error) { setSaveError(isMissingTable(res.error) ? 'Les audiences enregistrées arrivent avec la migration du 12/12 (pas encore appliquée).' : 'Enregistrement impossible. Réessaie.'); return; }
+    setSaveOpen(null);
+    await loadSaved();
+    if (saveOpen.mode !== 'rename' && res.data?.id) { setAudience(res.data.id); }
+  };
+  const updateSavedFilters = async () => {
+    if (!savedSel) return;
+    const { error } = await udb.from('customer_audiences').update({ filters }).eq('id', savedSel.id);
+    if (!error) loadSaved();
+  };
+  const deleteSaved = async (id: string) => {
+    if (!window.confirm('Supprimer cette audience ? Les clients ne sont pas touchés.')) return;
+    await udb.from('customer_audiences').delete().eq('id', id);
+    if (audience === id) selectAudience('all');
+    loadSaved();
+  };
+
+  if (!selectedApp) {
+    return (
+      <div className="p-4 md:p-8">
+        <PageHeader title="Utilisateurs" description="Tes clients, leur abonnement et ce qu'ils ont dépensé." />
+        <EmptyState icon={Smartphone} title="Ajoute d'abord une app" description="Sélectionne une app pour voir ses clients."
+          action={<Link href="/app/settings/apps" className="text-sm text-primary hover:underline">Ouvrir Mes apps →</Link>} />
+      </div>
+    );
   }
-}
 
-const curSymbol = (cur?: string | null) => (cur === 'USD' ? '$' : cur === 'GBP' ? '£' : '€');
-const fmtMoney = (n: number, cur?: string | null) => `${n.toFixed(2)} ${curSymbol(cur)}`;
+  const savedList = (saved ?? []).filter((s) => !audienceQuery.trim() || s.name.toLowerCase().includes(audienceQuery.trim().toLowerCase()));
+  const defList = DEFAULT_AUDIENCES.filter((s) => !audienceQuery.trim() || s.name.toLowerCase().includes(audienceQuery.trim().toLowerCase()));
+  const emptyApp = data && all.length === 0;
+  // Sans notification d'Apple, le statut des abonnements est inconnu : sur la vue complète on montre alors
+  // les compteurs du rapport quotidien d'Apple (anonymes, mais vrais) plutôt qu'un faux zéro.
+  const noAppleStatus = !!data && (data.apple !== 'ok' || data.appleEvents === 0);
+  const appleSnap = snapshot && noAppleStatus && (emptyApp || (audience === 'all' && !narrowed)) ? snapshot : null;
+  const subHint = appleSnap ? `rapport Apple${appleSnap.date ? ` du ${dayLabel(appleSnap.date)}` : ''}` : noAppleStatus ? 'statut inconnu sans les notifications d\'Apple' : 'production seulement';
 
-function CopyRow({ text, id, copied, onCopy }: {
-  text: string; id: string; copied: string | null; onCopy: (t: string, id: string) => void;
-}) {
+  const stat = (label: string, b: React.ReactNode, a: React.ReactNode, hint?: string) => (
+    <div className="rounded-xl border border-border/50 bg-card p-4 min-w-0">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-2xl font-semibold tracking-tight mt-1 tabular-nums leading-tight break-words">
+        {narrowed ? <><span className="text-muted-foreground/70 font-normal text-lg">{b}</span> <span className="text-muted-foreground/70 font-normal text-lg">→</span> {a}</> : a}
+      </p>
+      {hint && <p className="text-[11px] text-muted-foreground/70 mt-1">{hint}</p>}
+    </div>
+  );
+
   return (
-    <div className="flex items-center gap-2 bg-background border border-border/40 rounded-lg pl-3 pr-1.5 h-10">
-      <code className="text-xs font-mono flex-1 truncate">{text}</code>
-      <button onClick={() => onCopy(text, id)} title="Copier"
-        className="h-7 w-7 flex items-center justify-center rounded-md border border-border/40 hover:bg-accent shrink-0">
-        {copied === id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5 text-muted-foreground" />}
-      </button>
+    <div className="p-4 md:p-8">
+      <PageHeader
+        title="Utilisateurs"
+        description="Tes clients, leur abonnement et ce qu'ils ont dépensé. Ouvre une fiche pour voir tout son parcours."
+        actions={<button onClick={() => setShowSdk(true)} className={btn}><Download className="h-3.5 w-3.5" /> Connecter mes utilisateurs</button>}
+      />
+      <ClientsNav />
+
+      <div className="flex flex-col lg:flex-row gap-4">
+        {/* Panneau « Audiences » (RevenueCat « Lists ») */}
+        <aside className="lg:w-60 shrink-0">
+          <div className="lg:hidden">
+            <label className="text-xs text-muted-foreground" htmlFor="audience-mobile">Audience</label>
+            <select id="audience-mobile" className="mt-1 h-9 w-full rounded-lg border border-border bg-card px-2.5 text-sm" value={audience} onChange={(e) => selectAudience(e.target.value)}>
+              {DEFAULT_AUDIENCES.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              {(saved ?? []).length > 0 && <optgroup label="Audiences enregistrées">{(saved ?? []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</optgroup>}
+            </select>
+          </div>
+          <div className="hidden lg:block rounded-xl border border-border/50 bg-card p-2.5 sticky top-4">
+            <p className="text-xs font-medium text-muted-foreground px-1.5 pt-0.5 pb-2">Audiences</p>
+            <button type="button" onClick={() => { setShowFilters(true); setSaveOpen({ mode: 'create', name: '', description: '' }); }}
+              className="w-full flex items-center gap-1.5 h-8 px-2 rounded-md text-[13px] text-primary hover:bg-primary/5">
+              <Plus className="h-3.5 w-3.5" /> Nouvelle audience
+            </button>
+            <div className="relative my-2">
+              <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input value={audienceQuery} onChange={(e) => setAudienceQuery(e.target.value)} placeholder="Rechercher une audience…"
+                className="w-full h-8 rounded-md border border-border bg-background pl-8 pr-2 text-[12px] focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div className="space-y-0.5">
+              {defList.map((a) => (
+                <button key={a.id} type="button" onClick={() => selectAudience(a.id)} title={a.description}
+                  className={cn('w-full flex items-center gap-2 h-8 px-2 rounded-md text-[13px] text-left transition-colors', audience === a.id ? 'bg-accent font-medium' : 'hover:bg-accent/60')}>
+                  <span className="h-5 w-5 rounded-md bg-emerald-500/15 text-emerald-600 inline-flex items-center justify-center shrink-0"><Users className="h-3 w-3" /></span>
+                  <span className="truncate">{a.name}</span>
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] font-medium text-muted-foreground px-1.5 pt-3 pb-1">Audiences enregistrées</p>
+            {saved === null ? (
+              <div className="h-8 mx-1.5 rounded-md bg-muted animate-pulse" />
+            ) : savedState === 'missing' ? (
+              <p className="text-[11px] text-muted-foreground/80 px-1.5 leading-relaxed">Arrivent avec la migration du 12/12, pas encore appliquée.</p>
+            ) : savedList.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground/80 px-1.5 leading-relaxed">Filtre ta liste, puis « Enregistrer l&apos;audience » pour la retrouver ici.</p>
+            ) : (
+              <div className="space-y-0.5">
+                {savedList.map((a) => (
+                  <div key={a.id} className={cn('group flex items-center gap-1 rounded-md pr-1', audience === a.id ? 'bg-accent' : 'hover:bg-accent/60')}>
+                    <button type="button" onClick={() => selectAudience(a.id)} title={a.description || a.name}
+                      className={cn('flex-1 min-w-0 flex items-center gap-2 h-8 px-2 text-[13px] text-left', audience === a.id && 'font-medium')}>
+                      <Bookmark className="h-3.5 w-3.5 text-primary shrink-0" /><span className="truncate">{a.name}</span>
+                    </button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger className="h-6 w-6 inline-flex items-center justify-center rounded text-muted-foreground hover:text-foreground opacity-60 group-hover:opacity-100" aria-label={`Actions pour ${a.name}`}>
+                        <MoreHorizontal className="h-3.5 w-3.5" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => setSaveOpen({ mode: 'rename', id: a.id, name: a.name, description: a.description })}>Renommer</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSaveOpen({ mode: 'duplicate', id: a.id, name: `${a.name} (copie)`, description: a.description })}>Dupliquer</DropdownMenuItem>
+                        <DropdownMenuItem className="text-rose-600" onClick={() => deleteSaved(a.id)}>Supprimer</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </aside>
+
+        <div className="flex-1 min-w-0 space-y-4">
+          {/* En-tête de l'audience */}
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold tracking-tight inline-flex items-center gap-1.5">
+                {title}
+                {description && <span title={description} className="text-muted-foreground"><Info className="h-4 w-4" /></span>}
+              </h2>
+              {description && <p className="text-[12px] text-muted-foreground mt-0.5 max-w-2xl">{description}</p>}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button className={btn} onClick={() => setReload((x) => x + 1)} title="Recharger"><RefreshCw className="h-3.5 w-3.5" /> Actualiser</button>
+              <button className={btn} onClick={exportCsv} disabled={!filtered.length}><Download className="h-3.5 w-3.5" /> Tout exporter</button>
+            </div>
+          </div>
+
+          {/* Recherche exacte + filtres */}
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="relative flex-1 min-w-[220px] max-w-md">
+              <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE); }}
+                placeholder="Identifiant d'utilisateur ou de transaction (exact)"
+                className="w-full h-8 rounded-lg border border-border bg-card pl-8 pr-8 text-[12px] focus:outline-none focus:ring-2 focus:ring-primary/30" />
+              {search && <button onClick={() => setSearch('')} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="Effacer la recherche"><X className="h-3.5 w-3.5" /></button>}
+            </div>
+            <button className={cn(btn, nCond > 0 && 'border-primary/40 text-primary')} onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters}>
+              <Filter className="h-3.5 w-3.5" /> {showFilters ? 'Masquer les filtres' : 'Filtrer'}
+              {nCond > 0 && <span className="ml-0.5 rounded-full bg-primary text-primary-foreground text-[10px] h-4 min-w-4 px-1 inline-flex items-center justify-center">{nCond}</span>}
+            </button>
+            {dirty && (savedSel
+              ? <button className={primaryBtn} onClick={updateSavedFilters}><Bookmark className="h-3.5 w-3.5" /> Mettre à jour l&apos;audience</button>
+              : <button className={primaryBtn} onClick={() => setSaveOpen({ mode: 'create', name: '', description: '' })}><Bookmark className="h-3.5 w-3.5" /> Enregistrer l&apos;audience</button>)}
+          </div>
+          {showFilters && (
+            <div className="rounded-xl border border-border/50 bg-card p-4">
+              <FilterBuilder value={filters} onChange={(f) => { setFilters(f); setLimit(PAGE); }} customers={base} />
+            </div>
+          )}
+
+          {/* Compteurs (RevenueCat) */}
+          {loadError ? (
+            <div className="rounded-xl border border-rose-500/30 bg-rose-500/5 p-4 text-sm flex items-center justify-between gap-3 flex-wrap">
+              <span className="text-rose-600">Impossible de charger les clients pour le moment.</span>
+              <button className={btn} onClick={() => setReload((x) => x + 1)}><RefreshCw className="h-3.5 w-3.5" /> Réessayer</button>
+            </div>
+          ) : !data ? (
+            <SkeletonStats count={4} />
+          ) : (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              {stat('Clients', before.customers.toLocaleString('fr-FR'), after.customers.toLocaleString('fr-FR'), emptyApp ? 'SDK pas encore branché' : undefined)}
+              {stat('Essais actifs', before.activeTrials.toLocaleString('fr-FR'), appleSnap ? appleSnap.activeTrials.toLocaleString('fr-FR') : after.activeTrials.toLocaleString('fr-FR'), subHint)}
+              {stat('Abonnements actifs', before.activeSubscriptions.toLocaleString('fr-FR'), appleSnap ? appleSnap.activeSubscribers.toLocaleString('fr-FR') : after.activeSubscriptions.toLocaleString('fr-FR'), subHint)}
+              {stat('Revenu total', moneySplit(before.revenue).main, emptyApp ? '-' : moneySplit(after.revenue).main,
+                emptyApp ? 'par client, avec le SDK ou les notifications d\'Apple' : `${moneySplit(after.revenue).rest ? `+ ${moneySplit(after.revenue).rest}, ` : ''}production, remboursements déduits`)}
+            </div>
+          )}
+
+          {/* Tableau */}
+          {!data && !loadError ? (
+            <SkeletonBlock rows={6} />
+          ) : data && all.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="Tes clients apparaîtront ici"
+              description={`Chaque client avec son statut d'abonnement, ce qu'il a dépensé et son parcours. Deux façons de les faire arriver : brancher le SDK Appolyn (un client par appareil, avec son parcours), ou poser l'adresse des notifications d'Apple (un client par abonnement, sans SDK).${data.apple === 'missing' ? ' Les notifications d\'Apple arrivent avec la migration du 12/12, pas encore appliquée.' : ''} Les rapports quotidiens d'Apple sont anonymes : ils donnent les compteurs ci-dessus, pas la liste.`}
+              action={
+                <div className="flex items-center gap-2 flex-wrap justify-center">
+                  <button onClick={() => setShowSdk(true)} className={primaryBtn}>Brancher le SDK</button>
+                  <Link href="/app/notifications/apple" className={btn}>Brancher les notifications d&apos;Apple</Link>
+                </div>
+              }
+            />
+          ) : data && filtered.length === 0 ? (
+            <div className="rounded-xl border border-border/50 bg-card py-12 px-6 text-center">
+              <p className="text-sm font-medium">Aucun client ne correspond à ces filtres.</p>
+              <p className="text-[12px] text-muted-foreground mt-1">{search ? 'La recherche est exacte : colle l\'identifiant entier.' : 'Élargis tes conditions ou change d\'audience.'}</p>
+              <button onClick={() => { setFilters(savedSel?.filters ?? EMPTY_FILTERS); setSearch(''); }} className="mt-3 text-sm text-primary hover:underline">Effacer les filtres</button>
+            </div>
+          ) : data ? (
+            <CustomersTable rows={filtered} limit={limit} onMore={() => setLimit((l) => l + PAGE)} />
+          ) : null}
+
+          {data && all.length > 0 && (
+            <p className="text-[11px] text-muted-foreground">
+              Sources : SDK Appolyn ({data.sdkClients.toLocaleString('fr-FR')} appareil{data.sdkClients > 1 ? 's' : ''}) · notifications d&apos;Apple
+              {data.apple === 'ok' ? ` (${data.appleEvents.toLocaleString('fr-FR')} événement${data.appleEvents > 1 ? 's' : ''})` : data.apple === 'missing' ? ' (migration du 12/12 pas appliquée)' : ' (lecture impossible)'}.
+              {' '}« Inconnu » = achat vu par le SDK sans notification d&apos;Apple pour donner l&apos;état réel.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <SdkModal open={showSdk} onClose={() => setShowSdk(false)} />
+
+      <Dialog open={!!saveOpen} onOpenChange={(o) => { if (!o) { setSaveOpen(null); setSaveError(''); } }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{saveOpen?.mode === 'rename' ? 'Renommer l\'audience' : saveOpen?.mode === 'duplicate' ? 'Dupliquer l\'audience' : 'Enregistrer l\'audience'}</DialogTitle>
+            <DialogDescription>{saveOpen?.mode === 'create' ? `Les filtres actuels (${nCond} condition${nCond > 1 ? 's' : ''}) sont gardés. Tu retrouves l'audience dans le panneau de gauche, et tu peux la viser depuis une campagne de paywalls.` : 'Le nom apparaît dans le panneau de gauche.'}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label className="text-xs font-medium" htmlFor="aud-name">Nom de l&apos;audience</label>
+              <input id="aud-name" autoFocus maxLength={80} value={saveOpen?.name ?? ''} onChange={(e) => setSaveOpen((s) => (s ? { ...s, name: e.target.value } : s))}
+                placeholder="Ex. Abonnés France" className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div>
+              <label className="text-xs font-medium" htmlFor="aud-desc">Description <span className="text-muted-foreground font-normal">(facultatif)</span></label>
+              <textarea id="aud-desc" maxLength={240} rows={2} value={saveOpen?.description ?? ''} onChange={(e) => setSaveOpen((s) => (s ? { ...s, description: e.target.value } : s))}
+                placeholder="Ex. 25-35 ans, iOS, Europe" className="mt-1 w-full rounded-lg border border-border bg-background px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30" />
+              <p className="text-[11px] text-muted-foreground/70 mt-0.5 text-right">{(saveOpen?.description ?? '').length} / 240</p>
+            </div>
+            {saveError && <p className="text-[12px] text-rose-600">{saveError}</p>}
+          </div>
+          <DialogFooter>
+            <button className={btn} onClick={() => setSaveOpen(null)}>Annuler</button>
+            <button className={primaryBtn} onClick={submitSave}>Enregistrer</button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-export default function UsersPage() {
-  const { selectedApp } = useDashboard();
-  const [copied, setCopied] = useState<string | null>(null);
-
-  const [sdkClients, setSdkClients] = useState<SdkClient[]>([]);
-  const [sdkKey, setSdkKey] = useState<string | null>(null);
-  const [detail, setDetail] = useState<SdkClient | null>(null);
-  const [detailEvents, setDetailEvents] = useState<SdkEvent[]>([]);
-  const [showSetup, setShowSetup] = useState(false);
-
-  // Real users captured by the Appolyn SDK, scoped to the selected app + the
-  // app's SDK key (for the one-line setup snippet shown until data arrives).
-  const loadClients = useCallback(async () => {
-    if (!selectedApp?.id) { setSdkClients([]); setSdkKey(null); return; }
-    const [{ data: clientsData }, { data: appRow }] = await Promise.all([
-      db.from('sdk_clients').select('*').eq('app_id', selectedApp.id).order('last_seen', { ascending: false }).limit(200),
-      db.from('apps').select('sdk_key').eq('id', selectedApp.id).maybeSingle(),
-    ]);
-    setSdkClients((clientsData ?? []) as SdkClient[]);
-    setSdkKey((appRow?.sdk_key as string) ?? null);
-  }, [selectedApp?.id]);
-  useEffect(() => { loadClients(); }, [loadClients]);
-
-  // Segmentation : la répartition de TES utilisateurs par propriété qu'ils ont
-  // choisie dans ton app (niveau, genre, objectif…). On prend la valeur la plus
-  // récente de chaque utilisateur par clé, puis on agrège. 100% réel (SDK), on ne
-  // garde que les propriétés catégorielles (peu de valeurs distinctes).
-  const [segments, setSegments] = useState<{ key: string; total: number; values: { value: string; count: number }[] }[]>([]);
-  // Valeur (formatée) de chaque propriété par utilisateur, pour filtrer la table.
-  const [clientProps, setClientProps] = useState<Record<string, Record<string, string>>>({});
-  const [filter, setFilter] = useState<{ key: string; value: string } | null>(null);
-  useEffect(() => { setFilter(null); }, [selectedApp?.id]);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const ids = sdkClients.map((c) => c.id);
-      if (ids.length === 0) { setSegments([]); setClientProps({}); return; }
-      const { data } = await db.from('sdk_events').select('client_id, properties').in('client_id', ids).order('created_at', { ascending: false }).limit(5000);
-      if (cancelled) return;
-      const rows = (data ?? []) as { client_id: string; properties: Record<string, unknown> | null }[];
-      const latest: Record<string, Record<string, unknown>> = {};
-      for (const r of rows) {
-        if (!r.properties || typeof r.properties !== 'object') continue;
-        const cur = latest[r.client_id] ?? (latest[r.client_id] = {});
-        for (const [k, v] of Object.entries(r.properties)) {
-          if (!(k in cur) && v != null && v !== '') cur[k] = v;
-        }
-      }
-      const counts: Record<string, Record<string, number>> = {};
-      for (const cid of Object.keys(latest)) {
-        for (const [k, v] of Object.entries(latest[cid])) {
-          const vs = fmtVal(v);
-          counts[k] = counts[k] ?? {};
-          counts[k][vs] = (counts[k][vs] ?? 0) + 1;
-        }
-      }
-      const segs = Object.entries(counts).map(([key, vc]) => {
-        const values = Object.entries(vc).map(([value, count]) => ({ value, count })).sort((a, b) => b.count - a.count);
-        const total = values.reduce((s, v) => s + v.count, 0);
-        return { key, total, values };
-      }).filter((s) => s.values.length >= 1 && s.values.length <= 12).sort((a, b) => b.total - a.total);
-      setSegments(segs);
-      const cpf: Record<string, Record<string, string>> = {};
-      for (const cid of Object.keys(latest)) { cpf[cid] = {}; for (const [k, v] of Object.entries(latest[cid])) cpf[cid][k] = fmtVal(v); }
-      setClientProps(cpf);
-    })();
-    return () => { cancelled = true; };
-  }, [sdkClients]);
-
-  // Croisement propriété × revenu : pour chaque choix collecté dans l'app, le
-  // revenu moyen par utilisateur (ARPU) et le taux de payants. Répond à « est-ce
-  // que mes "Engagé" paient plus ? ». 100% réel : revenu SDK × propriété SDK.
-  const domCur = useMemo(() => {
-    const c: Record<string, number> = {};
-    for (const x of sdkClients) if (x.currency) c[x.currency] = (c[x.currency] ?? 0) + 1;
-    return Object.entries(c).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'EUR';
-  }, [sdkClients]);
-  const totalRevenue = useMemo(() => sdkClients.reduce((s, c) => s + (Number(c.total_revenue) || 0), 0), [sdkClients]);
-  const overallArpu = sdkClients.length ? totalRevenue / sdkClients.length : 0;
-  const incomeByProp = useMemo(() => {
-    type Cell = { value: string; users: number; payers: number; revenue: number };
-    const byKey: Record<string, Record<string, Cell>> = {};
-    for (const c of sdkClients) {
-      const props = clientProps[c.id];
-      if (!props) continue;
-      const rev = Number(c.total_revenue) || 0;
-      const paid = !!c.has_purchased || rev > 0;
-      for (const [k, v] of Object.entries(props)) {
-        const bucket = (byKey[k] ??= {});
-        const cell = bucket[v] ?? (bucket[v] = { value: v, users: 0, payers: 0, revenue: 0 });
-        cell.users += 1; if (paid) cell.payers += 1; cell.revenue += rev;
-      }
-    }
-    return Object.entries(byKey).map(([key, cells]) => {
-      const values = Object.values(cells)
-        .map((c) => ({ ...c, arpu: c.users ? c.revenue / c.users : 0, payRate: c.users ? c.payers / c.users : 0 }))
-        .sort((a, b) => b.arpu - a.arpu);
-      const payers = values.reduce((s, v) => s + v.payers, 0);
-      return { key, values, payers, maxArpu: values[0]?.arpu ?? 0 };
-    }).filter((g) => g.values.length >= 2 && g.values.length <= 12 && g.payers >= 1)
-      .sort((a, b) => b.payers - a.payers);
-  }, [sdkClients, clientProps]);
-  // Le segment le plus rentable (≥2 utilisateurs, nettement au-dessus de la moyenne).
-  const topInsight = useMemo(() => {
-    let best: { key: string; value: string; arpu: number } | null = null;
-    for (const g of incomeByProp) for (const v of g.values) {
-      if (v.users >= 2 && (!best || v.arpu > best.arpu)) best = { key: g.key, value: v.value, arpu: v.arpu };
-    }
-    return best && overallArpu > 0 && best.arpu > overallArpu * 1.2 ? best : null;
-  }, [incomeByProp, overallArpu]);
-
-  // Revenu par SOURCE d'acquisition : quel canal ramène les utilisateurs qui
-  // paient. La source vit directement sur sdk_clients (attributed_source), pas
-  // dans les properties. 100% réel : revenu SDK × source SDK.
-  const incomeBySource = useMemo(() => {
-    const m: Record<string, { users: number; payers: number; revenue: number }> = {};
-    for (const c of sdkClients) {
-      const src = displaySource(c.attributed_source);
-      const rev = Number(c.total_revenue) || 0;
-      const paid = !!c.has_purchased || rev > 0;
-      const cell = (m[src] ??= { users: 0, payers: 0, revenue: 0 });
-      cell.users += 1; if (paid) cell.payers += 1; cell.revenue += rev;
-    }
-    const rows = Object.entries(m).map(([source, v]) => ({
-      source, ...v, arpu: v.users ? v.revenue / v.users : 0, payRate: v.users ? v.payers / v.users : 0,
-    })).sort((a, b) => b.arpu - a.arpu);
-    return { rows, maxArpu: rows[0]?.arpu ?? 0, payers: rows.reduce((s, x) => s + x.payers, 0) };
-  }, [sdkClients]);
-
-  const keyForSnippet = sdkKey ?? 'appolyn_live_xxxxxxxx';
-  const snippet = `Appolyn.start(key: "${keyForSnippet}")`;
-
-  // Download the SDK with THIS app's key already baked into its setup comment, so
-  // the dev just hands the file to their AI (or drops it in Xcode) and is done.
-  const downloadSdk = async () => {
-    try {
-      const res = await fetch('/sdk/Appolyn.swift');
-      let text = await res.text();
-      if (sdkKey) text = text.split('appolyn_live_xxxxxxxx').join(sdkKey);
-      const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-      const a = document.createElement('a');
-      a.href = url; a.download = 'Appolyn.swift';
-      document.body.appendChild(a); a.click(); a.remove();
-      URL.revokeObjectURL(url);
-    } catch {
-      window.location.href = '/sdk/Appolyn.swift';
-    }
-  };
-
-  const openDetail = async (c: SdkClient) => {
-    setDetail(c);
-    setDetailEvents([]);
-    const { data } = await db.from('sdk_events').select('event, value, currency, created_at, properties').eq('client_id', c.id).order('created_at', { ascending: false }).limit(50);
-    setDetailEvents((data ?? []) as SdkEvent[]);
-  };
-
-  const copy = (url: string, id: string) => {
-    navigator.clipboard?.writeText(url);
-    setCopied(id);
-    setTimeout(() => setCopied((c) => (c === id ? null : c)), 1500);
-  };
-
-  // Profil personnalisé : tout ce que CE dev a collecté dans SON app remonte via
-  // les `properties` des events SDK (genre, lunettes, objectif, niveau, série…).
-  // 100% dynamique : on n'affiche que ce qui existe vraiment, jamais de champ inventé.
-  // Events triés du + récent au + ancien -> la 1re valeur vue par clé = la + récente.
-  const userProps = useMemo(() => {
-    const out: Record<string, unknown> = {};
-    for (const e of detailEvents) {
-      if (e.properties && typeof e.properties === 'object') {
-        for (const [k, v] of Object.entries(e.properties)) {
-          if (!(k in out) && v != null && v !== '') out[k] = v;
-        }
-      }
-    }
-    return out;
-  }, [detailEvents]);
-  const propEntries = Object.entries(userProps);
-
-  // Table filtrée par segment cliqué (ex : niveau = Engagé).
-  const displayed = filter ? sdkClients.filter((c) => clientProps[c.id]?.[filter.key] === filter.value) : sdkClients;
-
+// Tableau à 5 colonnes de RevenueCat ; cartes sur mobile (charte).
+function CustomersTable({ rows, limit, onMore }: { rows: Customer[]; limit: number; onMore: () => void }) {
+  const shown = rows.slice(0, limit);
+  const idCell = (c: Customer) => (
+    <span className="flex items-center gap-2 min-w-0">
+      <Flag code={c.country ?? c.storeCountry} />
+      {c.kind === 'apple' && <span className="text-[10px] rounded bg-muted px-1 py-0.5 text-muted-foreground shrink-0" title="Abonné connu par les notifications d'Apple, sans SDK">Anonyme</span>}
+      <span className="font-mono text-[12px] text-primary truncate">{c.appUserId}</span>
+    </span>
+  );
   return (
-    <div className="p-4 md:p-8">
-      <div className="flex items-start justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Utilisateurs</h1>
-          <p className="text-sm text-muted-foreground mt-1">Les vrais utilisateurs de ton app : qui installe, depuis où, ce qu&apos;ils paient, et leurs choix dans ton app.</p>
-        </div>
-        <button onClick={() => setShowSetup(true)}
-          className="inline-flex items-center gap-2 text-sm rounded-lg px-4 h-10 bg-foreground text-background font-medium hover:opacity-90 transition-opacity shrink-0">
-          <Download className="h-4 w-4" /> Connecter mes utilisateurs
-        </button>
+    <div className="rounded-xl border border-border/50 bg-card overflow-hidden">
+      <div className="flex items-center justify-between px-4 py-3 border-b border-border/50">
+        <h3 className="text-sm font-medium">Clients</h3>
+        <span className="text-xs text-muted-foreground tabular-nums">{rows.length.toLocaleString('fr-FR')}</span>
       </div>
-
-      <AcquisitionCard storeUrl={selectedApp?.store_url} clients={sdkClients} />
-
-      {/* Segmentation : répartition par propriété collectée dans l'app */}
-      {segments.length > 0 && (
-        <div className="mb-6">
-          <h2 className="text-sm font-medium mb-3 inline-flex items-center gap-2"><BarChart3 className="h-4 w-4 text-muted-foreground" /> Répartition de tes utilisateurs <span className="text-muted-foreground font-normal">· d&apos;après ce que ton app collecte</span></h2>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {segments.map((s) => (
-              <div key={s.key} className="bg-card border border-border/40 rounded-xl p-4">
-                <p className="text-xs font-medium mb-2.5">{humanizeKey(s.key)} <span className="text-muted-foreground font-normal">· {s.total}</span></p>
-                <div className="space-y-2">
-                  {s.values.slice(0, 6).map((v) => {
-                    const pct = Math.round((v.count / s.total) * 100);
-                    const active = filter?.key === s.key && filter?.value === v.value;
-                    return (
-                      <button key={v.value} type="button"
-                        onClick={() => setFilter(active ? null : { key: s.key, value: v.value })}
-                        title={active ? 'Retirer le filtre' : `Filtrer : ${humanizeKey(s.key)} = ${v.value}`}
-                        className={`w-full text-left rounded-md px-1.5 py-1 -mx-1.5 transition-colors ${active ? 'bg-primary/10' : 'hover:bg-accent/50'}`}>
-                        <div className="flex items-center justify-between text-xs mb-0.5 gap-2">
-                          <span className={`truncate ${active ? 'text-primary font-medium' : ''}`}>{v.value}</span>
-                          <span className="text-muted-foreground tabular-nums shrink-0">{pct}% · {v.count}</span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-accent overflow-hidden">
-                          <div className={`h-full rounded-full ${active ? 'bg-primary' : 'bg-primary/60'}`} style={{ width: `${Math.max(pct, 2)}%` }} />
-                        </div>
-                      </button>
-                    );
-                  })}
-                  {s.values.length > 6 && <p className="text-[11px] text-muted-foreground">+{s.values.length - 6} autres valeurs</p>}
-                </div>
-              </div>
+      {/* Bureau */}
+      <div className="hidden md:block overflow-x-auto">
+        <table className="w-full text-sm table-fixed min-w-[760px]">
+          <thead>
+            <tr className="text-left text-xs text-muted-foreground bg-muted/40">
+              <th className="font-medium px-4 py-2.5 w-[32%]">Client</th>
+              <th className="font-medium px-4 py-2.5 w-[21%]">Statut d&apos;abonnement</th>
+              <th className="font-medium px-4 py-2.5 w-[18%]">Renouvellement auto</th>
+              <th className="font-medium px-4 py-2.5 w-[11%] text-right">Dépensé</th>
+              <th className="font-medium px-4 py-2.5">Dernier achat</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((c) => (
+              <tr key={c.key} className="border-t border-border/40 hover:bg-accent/40 transition-colors">
+                <td className="px-4 py-2.5"><Link href={customerHref(c.key)} className="block min-w-0 hover:underline">{idCell(c)}</Link></td>
+                <td className="px-4 py-2.5"><StatusBadge status={c.status} /></td>
+                <td className="px-4 py-2.5"><RenewBadge value={c.autoRenew} /></td>
+                <td className="px-4 py-2.5 text-right tabular-nums">{c.spent > 0 ? money(c.spent, c.currency, 0) : '-'}</td>
+                <td className="px-4 py-2.5 truncate" title={c.latestPurchaseAt ? `${c.latestProduct}, le ${shortDate(c.latestPurchaseAt)}` : undefined}>{c.latestProduct ?? '-'}</td>
+              </tr>
             ))}
-          </div>
-        </div>
-      )}
-
-      {/* Croisement propriété × revenu : qui paie le plus, par choix dans l'app */}
-      {incomeByProp.length > 0 && (
-        <div className="mb-6">
-          <h2 className="text-sm font-medium mb-3 inline-flex items-center gap-2"><TrendingUp className="h-4 w-4 text-muted-foreground" /> Revenu par profil <span className="text-muted-foreground font-normal">· qui paie le plus, selon les choix dans ton app</span></h2>
-          {topInsight && (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.06] p-4 mb-4 flex items-start gap-2.5">
-              <TrendingUp className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-              <p className="text-sm">Tes utilisateurs « {topInsight.value} » ({humanizeKey(topInsight.key)}) rapportent <strong>{fmtMoney(topInsight.arpu, domCur)}</strong> en moyenne, soit <strong>{(topInsight.arpu / overallArpu).toFixed(1)}×</strong> la moyenne de l&apos;app. C&apos;est ton segment le plus rentable, donne-lui la priorité.</p>
-            </div>
-          )}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {incomeByProp.map((g) => (
-              <div key={g.key} className="bg-card border border-border/40 rounded-xl p-4">
-                <p className="text-xs font-medium mb-2.5">{humanizeKey(g.key)} <span className="text-muted-foreground font-normal">· revenu moyen / utilisateur</span></p>
-                <div className="space-y-2.5">
-                  {g.values.slice(0, 6).map((v) => {
-                    const pct = g.maxArpu ? Math.round((v.arpu / g.maxArpu) * 100) : 0;
-                    const active = filter?.key === g.key && filter?.value === v.value;
-                    return (
-                      <button key={v.value} type="button"
-                        onClick={() => setFilter(active ? null : { key: g.key, value: v.value })}
-                        title={active ? 'Retirer le filtre' : `Filtrer : ${humanizeKey(g.key)} = ${v.value}`}
-                        className={`w-full text-left rounded-md px-1.5 py-1 -mx-1.5 transition-colors ${active ? 'bg-primary/10' : 'hover:bg-accent/50'}`}>
-                        <div className="flex items-center justify-between text-xs mb-0.5 gap-2">
-                          <span className={`truncate ${active ? 'text-primary font-medium' : ''}`}>{v.value}</span>
-                          <span className="text-foreground font-medium tabular-nums shrink-0">{fmtMoney(v.arpu, domCur)}</span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-accent overflow-hidden">
-                          <div className="h-full rounded-full" style={{ width: `${Math.max(pct, 2)}%`, backgroundColor: FUNNEL_COLOR.payers, opacity: active ? 1 : 0.6 }} />
-                        </div>
-                        <p className="text-[10px] text-muted-foreground mt-0.5 tabular-nums">{v.users} utilisateur(s) · {Math.round(v.payRate * 100)}% payants</p>
-                      </button>
-                    );
-                  })}
-                  {g.values.length > 6 && <p className="text-[11px] text-muted-foreground">+{g.values.length - 6} autres valeurs</p>}
+          </tbody>
+        </table>
+      </div>
+      {/* Mobile */}
+      <div className="md:hidden divide-y divide-border/40">
+        {shown.map((c) => (
+          <Link key={c.key} href={customerHref(c.key)} className="block px-4 py-3 hover:bg-accent/40">
+            <div className="min-w-0">{idCell(c)}</div>
+            {!c.status && !c.latestProduct ? (
+              <p className="mt-1.5 text-[12px] text-muted-foreground">Aucun achat{c.lastSeen ? `, vu ${relative(c.lastSeen)}` : ''}</p>
+            ) : (
+              <>
+                <div className="mt-2 flex items-center gap-1.5 flex-wrap"><StatusBadge status={c.status} />{c.autoRenew && <RenewBadge value={c.autoRenew} />}</div>
+                <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
+                  <span className="truncate">{c.latestProduct ?? '-'}</span>
+                  <span className="tabular-nums text-foreground shrink-0">{c.spent > 0 ? money(c.spent, c.currency, 0) : '-'}</span>
                 </div>
-              </div>
-            ))}
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-3">Revenu moyen par utilisateur (ARPU) = total encaissé ÷ nombre d&apos;utilisateurs ayant ce choix. Clique une valeur pour filtrer la liste ci-dessous.</p>
-        </div>
-      )}
-
-      {/* Revenu par source d'acquisition : quel canal ramène les payants */}
-      {incomeBySource.payers > 0 && incomeBySource.rows.length > 0 && (
-        <div className="mb-6">
-          <h2 className="text-sm font-medium mb-3 inline-flex items-center gap-2"><Megaphone className="h-4 w-4 text-muted-foreground" /> Revenu par source d&apos;acquisition <span className="text-muted-foreground font-normal">· quel canal ramène les payants</span></h2>
-          <div className="bg-card border border-border/40 rounded-xl p-4">
-            <div className="space-y-3">
-              {incomeBySource.rows.slice(0, 8).map((r) => {
-                const pct = incomeBySource.maxArpu ? Math.round((r.arpu / incomeBySource.maxArpu) * 100) : 0;
-                return (
-                  <div key={r.source}>
-                    <div className="flex items-center justify-between text-xs mb-1 gap-2">
-                      <span className="truncate font-medium">{r.source}</span>
-                      <span className="tabular-nums shrink-0">{fmtMoney(r.arpu, domCur)} <span className="text-muted-foreground font-normal">/ utilisateur</span></span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-accent overflow-hidden">
-                      <div className="h-full rounded-full" style={{ width: `${Math.max(pct, 2)}%`, backgroundColor: FUNNEL_COLOR.payers }} />
-                    </div>
-                    <p className="text-[10px] text-muted-foreground mt-0.5 tabular-nums">{r.users} utilisateur(s) · {Math.round(r.payRate * 100)}% payants · {r.revenue.toFixed(2)} {curSymbol(domCur)} encaissés</p>
-                  </div>
-                );
-              })}
-            </div>
-            {incomeBySource.rows.length > 8 && <p className="text-[11px] text-muted-foreground mt-3">+{incomeBySource.rows.length - 8} autres sources</p>}
-          </div>
-          <p className="text-[11px] text-muted-foreground mt-3">Source détectée automatiquement (Apple Search Ads + la question d&apos;où viens-tu de ton onboarding). Le vert = revenu, comme l&apos;étape « Payants » de ton entonnoir.</p>
-        </div>
-      )}
-
-      {/* Users table — the whole page, basically */}
-      <div className="bg-card border border-border/40 card-pop rounded-xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-3 border-b border-border/40 gap-3 flex-wrap">
-          <div className="flex items-center gap-2 min-w-0">
-            <Users className="h-4 w-4 text-muted-foreground shrink-0" />
-            <h2 className="text-sm font-medium truncate">Utilisateurs{selectedApp?.name ? ` · ${selectedApp.name}` : ''}</h2>
-            {filter && (
-              <button onClick={() => setFilter(null)} title="Retirer le filtre"
-                className="inline-flex items-center gap-1.5 text-[11px] rounded-full bg-primary/10 text-primary px-2 py-0.5 hover:bg-primary/20 transition-colors shrink-0">
-                {humanizeKey(filter.key)} : {filter.value} <X className="h-3 w-3" />
-              </button>
+              </>
             )}
-          </div>
-          <span className="text-xs text-muted-foreground shrink-0 tabular-nums">{filter ? `${displayed.length} / ${sdkClients.length}` : sdkClients.length}</span>
-        </div>
-        {sdkClients.length > 0 && (
-          <div className="grid items-center gap-4 px-5 py-2.5 border-b border-border/40 text-xs font-medium text-muted-foreground uppercase tracking-wide overflow-x-auto"
-            style={{ gridTemplateColumns: '1.1fr 1.2fr 0.7fr 1fr 0.8fr 0.8fr 0.9fr' }}>
-            <span>Utilisateur</span><span>Appareil</span><span>Pays</span><span>Source</span><span>Confiance</span><span>Revenu</span><span>Installé</span>
-          </div>
-        )}
-        {sdkClients.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 text-center px-6">
-            <div className="w-12 h-12 rounded-2xl border border-border/40 flex items-center justify-center mb-3"><Users className="h-5 w-5 text-muted-foreground" /></div>
-            <h3 className="text-sm font-medium mb-1">Aucun utilisateur pour l&apos;instant</h3>
-            <p className="text-sm text-muted-foreground max-w-sm mb-4">Branche le SDK et chaque installation, achat, source et choix de tes utilisateurs apparaît ici, tout seul.</p>
-            <div className="w-full max-w-sm mb-4"><SdkStatusBanner appId={selectedApp?.id} /></div>
-            <button onClick={() => setShowSetup(true)}
-              className="inline-flex items-center gap-2 text-sm rounded-lg px-4 h-10 bg-foreground text-background font-medium hover:opacity-90 transition-opacity">
-              Brancher le SDK
-            </button>
-          </div>
-        ) : displayed.length === 0 ? (
-          <div className="py-12 text-center text-sm text-muted-foreground">
-            Aucun utilisateur pour ce filtre.{' '}
-            <button onClick={() => setFilter(null)} className="text-primary hover:underline">Retirer le filtre</button>
-          </div>
-        ) : (
-          displayed.map((c) => (
-            <button key={c.id} onClick={() => openDetail(c)}
-              className="w-full text-left grid items-center gap-4 px-5 py-3 border-b border-border/20 last:border-0 hover:bg-accent/30 transition-colors"
-              style={{ gridTemplateColumns: '1.1fr 1.2fr 0.7fr 1fr 0.8fr 0.8fr 0.9fr' }}>
-              <span className="text-sm font-mono truncate">{c.idfv.slice(0, 8).toUpperCase()}{c.has_purchased && <span style={{ color: FUNNEL_COLOR.payers }}> ★</span>}</span>
-              <span className="text-sm text-muted-foreground inline-flex items-center gap-1.5 truncate"><Smartphone className="h-3.5 w-3.5 shrink-0" />{c.device_model ?? c.platform ?? '—'}</span>
-              <span className="text-sm text-muted-foreground"><span aria-hidden>{flagEmoji(c.ip_country ?? c.region)}</span> {c.ip_country ?? c.region ?? '—'}</span>
-              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-accent text-foreground w-fit truncate">{c.attributed_source ?? 'Organic'}</span>
-              <span className="text-sm text-muted-foreground">{c.confidence != null ? `${Math.round(Number(c.confidence) * 100)}%` : '—'}</span>
-              <span className="text-sm tabular-nums">{Number(c.total_revenue) > 0 ? `${Number(c.total_revenue).toFixed(2)} ${c.currency ?? '€'}` : '—'}</span>
-              <span className="text-sm text-muted-foreground">{timeAgo(c.install_date ?? c.first_seen)}</span>
-            </button>
-          ))
-        )}
+          </Link>
+        ))}
       </div>
-
-      {/* Setup modal — one file, that's it */}
-      {/* Pop-up SDK partagée (package SPM + statut « branché ? »), cohérente partout. */}
-      <SdkModal open={showSetup} onClose={() => setShowSetup(false)} />
-
-      {detail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={() => setDetail(null)} />
-          <div className="relative w-full max-w-lg max-h-[85vh] overflow-auto rounded-2xl bg-background border border-border shadow-2xl scrollbar-macos">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-border/40 sticky top-0 bg-background z-10">
-              <div className="flex items-center gap-2">
-                <span className="text-base" aria-hidden>{flagEmoji(detail.region)}</span>
-                <h3 className="text-sm font-semibold font-mono">{detail.idfv.slice(0, 8).toUpperCase()}</h3>
-                {detail.has_purchased && <span className="text-[10px] rounded px-1.5 py-0.5" style={{ backgroundColor: 'rgba(22,163,74,0.12)', color: FUNNEL_COLOR.payers }}>utilisateur payant</span>}
-              </div>
-              <button onClick={() => setDetail(null)} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
-            </div>
-            <div className="p-5 space-y-5">
-              {/* Profil : ce que TON app a collecté (dynamique, propre à chaque app) */}
-              <div>
-                <p className="text-xs font-medium mb-2">Profil <span className="text-muted-foreground font-normal">· ce que ton app a collecté</span></p>
-                {propEntries.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">Aucune donnée perso encore. Dès que ton app envoie les choix de tes utilisateurs (genre, objectif, niveau…), ils apparaissent ici, propres à ton app. Ton IA s&apos;en occupe avec le SDK.</p>
-                ) : (
-                  <div className="grid grid-cols-2 gap-3 rounded-xl border border-border/40 bg-accent/20 p-3">
-                    {propEntries.map(([k, v]) => (
-                      <div key={k} className="min-w-0">
-                        <p className="text-[11px] text-muted-foreground">{humanizeKey(k)}</p>
-                        <p className="text-sm font-medium truncate" title={fmtVal(v)}>{fmtVal(v)}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                {([
-                  ['Source', detail.attributed_source ?? 'Direct'],
-                  ['Confiance', detail.confidence != null ? `${Math.round(Number(detail.confidence) * 100)} %` : '—'],
-                  ['Revenu', Number(detail.total_revenue) > 0 ? `${Number(detail.total_revenue).toFixed(2)} ${detail.currency ?? '€'}` : '0'],
-                  ['Achats', String(detail.purchases ?? 0)],
-                  ['Appareil', detail.device_model ?? '—'],
-                  ['Type', detail.device_class ?? detail.platform ?? '—'],
-                  ['OS', `${detail.os_name ?? 'iOS'} ${detail.os_version ?? ''}`.trim()],
-                  ['Version app', detail.app_version ?? '—'],
-                  ['Pays', detail.ip_country ?? detail.region ?? '—'],
-                  ['Ville', detail.ip_city ?? '—'],
-                  ['Langue', detail.language ?? '—'],
-                  ['Fuseau', detail.timezone ?? '—'],
-                  ['Écran', detail.screen_w && detail.screen_h ? `${detail.screen_w}×${detail.screen_h}` : '—'],
-                  ['Installé', detail.install_date ? new Date(detail.install_date).toLocaleString('fr-FR') : '—'],
-                  ['Vu en dernier', new Date(detail.last_seen).toLocaleString('fr-FR')],
-                ] as [string, string][]).map(([k, v]) => (
-                  <div key={k} className="min-w-0">
-                    <p className="text-[11px] text-muted-foreground">{k}</p>
-                    <p className="text-sm font-medium truncate" title={v}>{v}</p>
-                  </div>
-                ))}
-              </div>
-              <div>
-                <p className="text-xs font-medium mb-2">Historique ({detailEvents.length})</p>
-                <div className="space-y-1.5">
-                  {detailEvents.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">Aucun event.</p>
-                  ) : detailEvents.map((e, i) => (
-                    <div key={i} className="flex items-center justify-between gap-3 text-xs border-b border-border/20 pb-1.5 last:border-0">
-                      <span className="font-medium">{describeEvent(e)}</span>
-                      <span className="text-muted-foreground shrink-0">{new Date(e.created_at).toLocaleString('fr-FR')}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
+      {rows.length > shown.length && (
+        <div className="border-t border-border/50 px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
+          <span className="text-[12px] text-muted-foreground">{shown.length.toLocaleString('fr-FR')} sur {rows.length.toLocaleString('fr-FR')} clients, les plus récemment vus d&apos;abord</span>
+          <button onClick={onMore} className={btn}>Afficher 100 de plus</button>
         </div>
       )}
     </div>
