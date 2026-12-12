@@ -1,6 +1,8 @@
 12/12/2026 · SEO · App Store Privacy Nutrition Labels: How to Fill In App Privacy Details Without Getting Rejected · app-store-privacy-nutrition-labels-how-to-fill-in-app-privacy-details · publié (vérifié en base, 1 CTA, 35 blocs)
 RÉSEAU COUPÉ (12/12/2026, veille 00h) : aucun site d'éditeur ne s'ouvre (ENOTFOUND : revenuecat.com, shopify.com, appfigures.com, docs.stripe.com, linear.app, adapty.io, apptweak.com ; curl : proxy 403). Seul WebSearch répond (extraits). Inventaire non fait.
 
+12/12/2026 · veille · ~3 min · aucun leader inventorié (réseau coupé) · 0 ligne d'inventaire · 6 pages tentées, 0 ouverte · domaines bloqués (ENOTFOUND) : www.revenuecat.com, www.shopify.com, appfigures.com, linear.app, www.adapty.io · fiche financement non touchée (rien de vérifiable sans site éditeur). Pour débloquer : autoriser ces domaines dans le réseau de l'environnement des routines.
+
 12/12/2026 · veille · ~10 min · aucun leader inventorié (réseau coupé) · 0 ligne d'inventaire · 7 pages tentées, 0 ouverte · domaines bloqués : ceux ci-dessus · fait : fiche `financement-avance-app-store.md` créée depuis extraits WebSearch (RevenueCat Early Payouts, Adapty Finance, Braavo, Solidgate), à vérifier. Pour débloquer : autoriser ces domaines dans les paramètres réseau de l'environnement.
 
 11/12/2026 · SEO · App Store Subscription Offers Compared: Introductory, Promotional, Offer Codes and Win-Back · app-store-subscription-offers-introductory-promotional-offer-codes-win-back-compared · publié (vérifié en base, 0 apostrophe doublée ; site injoignable, proxy 403)
