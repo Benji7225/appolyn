@@ -17,6 +17,7 @@
 // - balises (bannière Safari, graphe JSON-LD) : visionbreak.app, Opal, Structured.
 
 import { siteTheme, hexToRgb, type SiteTheme } from '@/lib/site-theme';
+import type { SiteLegal } from '@/lib/site-legal';
 import { isBoilerplate, frCategory, langLabel, type SiteSection, type SitePages, effectivePage, PAGE_DEFS } from '@/lib/site-pages';
 
 /* ─────────────────────────── Données App Store ─────────────────────────── */
@@ -120,6 +121,8 @@ export type SiteOverrides = {
   stats?: SourcedStat[];
   socials?: Socials;
   previousSlugs?: string[];
+  legal?: SiteLegal;        // questionnaire des pages légales (Storepage, Storestand)
+  appAds?: string;          // contenu d'app-ads.txt collé par le dev
 };
 
 /* ─────────────────────────── Constantes ─────────────────────────── */
@@ -713,7 +716,7 @@ export function buildSiteModel(d: SiteStoreData, ovIn: SiteOverrides | null | un
     has('faq') ? { href: '#faq', label: 'FAQ' } : null,
   ].filter(Boolean) as Link[];
 
-  const pageCtx = { name: shortName, seller: d.seller, description };
+  const pageCtx = { name: shortName, seller: d.seller, description, legal: ov.legal ?? null };
   const pageOn = (k: string) => !!effectivePage(k, ctx.pages ?? null, pageCtx)?.active && PAGE_DEFS.some((p) => p.key === k);
   const colApp: Link[] = [
     has('features') ? { href: '#fonctionnalites', label: 'Fonctionnalités' } : null,
@@ -725,6 +728,7 @@ export function buildSiteModel(d: SiteStoreData, ovIn: SiteOverrides | null | un
   const colHelp: Link[] = [
     pageOn('contact') ? { href: `${ctx.base}/contact`, label: 'Contact' } : null,
     d.hasIap ? { href: SUBSCRIPTIONS_URL, label: 'Gérer mon abonnement', external: true } : null,
+    pageOn('delete-account') ? { href: `${ctx.base}/delete-account`, label: 'Supprimer mon compte' } : null,
   ].filter(Boolean) as Link[];
   const colLegal: Link[] = [
     pageOn('privacy') ? { href: `${ctx.base}/privacy`, label: 'Confidentialité' } : null,

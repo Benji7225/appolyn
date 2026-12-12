@@ -1,7 +1,7 @@
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { SiteFrame } from '@/components/site/site-view';
-import { loadSite, renamedSlug } from '@/lib/server/site-load';
+import { loadSite, renamedTarget } from '@/lib/server/site-load';
 import { effectivePage, cleanPublicBody, pageDef } from '@/lib/site-pages';
 import type { SiteModel, Link } from '@/lib/site-model';
 
@@ -19,7 +19,7 @@ function frameModel(m: SiteModel): SiteModel {
 export async function generateMetadata({ params }: { params: { slug: string; page: string } }): Promise<Metadata> {
   const { site, data, model } = await loadSite(params.slug, { reviews: false });
   if (!site || site.active === false || !model || !data || !pageDef(params.page)) return { title: 'Page indisponible', robots: { index: false } };
-  const eff = effectivePage(params.page, site.pages ?? null, { name: model.shortName, seller: data.seller, description: data.description, email: site.overrides?.contactEmail });
+  const eff = effectivePage(params.page, site.pages ?? null, { name: model.shortName, seller: data.seller, description: data.description, email: site.overrides?.contactEmail, legal: site.overrides?.legal });
   if (!eff || !eff.active) return { title: 'Page indisponible', robots: { index: false } };
   return {
     title: { absolute: `${eff.title} | ${model.shortName}` },
@@ -32,13 +32,13 @@ export async function generateMetadata({ params }: { params: { slug: string; pag
 export default async function PublicSiteAnnexPage({ params }: { params: { slug: string; page: string } }) {
   const { site, data, model } = await loadSite(params.slug, { reviews: false });
   if (!site) {
-    const to = await renamedSlug(params.slug);
-    if (to) permanentRedirect(`/site/${to}/${params.page}`);
+    const to = await renamedTarget(params.slug, `/${params.page}`);
+    if (to) permanentRedirect(to);
     notFound();
   }
   if (site.active === false || !model || !data || !pageDef(params.page)) notFound();
   const email = site.overrides?.contactEmail?.trim() || '';
-  const eff = effectivePage(params.page, site.pages ?? null, { name: model.shortName, seller: data.seller, description: data.description, email });
+  const eff = effectivePage(params.page, site.pages ?? null, { name: model.shortName, seller: data.seller, description: data.description, email, legal: site.overrides?.legal });
   if (!eff || !eff.active) notFound();
 
   return (

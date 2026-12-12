@@ -5,6 +5,7 @@
 > Tenu à jour par l'agent à chaque passage.
 
 ## Ce qui est prêt
+- `site` : pages légales par questionnaire (confidentialité, conditions, suppression de compte), `app-ads.txt` et `llms.txt` par site, redirection 301 des anciens identifiants. Aucune clé ni migration ; textes à faire relire.
 - `keywords` : colonne Opportunité (popularité × (100 − difficulté)), triable.
 - `localization` : publication groupée des langues (barre « Publier N langues »), contrôles de limites, brouillons conservés.
 - `apps` (éditeur ASO) : bouton « Nettoyer le champ » sur les mots-clés (doublons, mots déjà indexés, pluriels, génériques).

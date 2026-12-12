@@ -2,7 +2,7 @@
 // par le dev, persistées dans published_sites.pages. Vide = on propose un modèle
 // honnête que le dev relit et adapte. Aucune donnée inventée sur l'app.
 
-export type SitePage = { active: boolean; title: string; body: string };
+export type SitePage = { active: boolean; title: string; body: string; auto?: boolean };
 export type SitePages = Record<string, SitePage>;
 
 // Sections de contenu LIBRES ajoutées par le dev sur l'accueil de son site (titre +
@@ -10,7 +10,9 @@ export type SitePages = Record<string, SitePage>;
 // Store. Stockées dans published_sites.overrides.sections.
 export type SiteSection = { id: string; title: string; body: string; image?: string };
 
-export type PageCtx = { name: string; seller?: string; description?: string; email?: string };
+import { generatePrivacyFr, generateTermsFr, generateDeletionFr, EMPTY_LEGAL, type SiteLegal } from '@/lib/site-legal';
+
+export type PageCtx = { name: string; seller?: string; description?: string; email?: string; legal?: SiteLegal | null };
 
 // Catégorie App Store en français (le libellé iTunes est en anglais). Mapping FACTUEL
 // des catégories Apple officielles, pas une invention : inconnu → on garde tel quel.
@@ -140,6 +142,12 @@ export const PAGE_DEFS: {
   },
 ];
 
+// Page « Suppression de compte » (AppLander) : seulement si l'app a des comptes (case du questionnaire).
+PAGE_DEFS.push({
+  key: 'delete-account', label: 'Suppression de compte', defaultTitle: 'Supprimer mon compte',
+  build: ({ name, email, legal }) => generateDeletionFr(legal ?? { ...EMPTY_LEGAL, account: true }, { name, email }),
+});
+
 export const PAGE_KEYS = PAGE_DEFS.map((p) => p.key);
 export const pageDef = (key: string) => PAGE_DEFS.find((p) => p.key === key);
 
@@ -148,11 +156,22 @@ export function effectivePage(key: string, pages: SitePages | null | undefined, 
   const def = pageDef(key);
   if (!def) return null;
   const saved = pages?.[key];
+  // Pages légales par questionnaire (Storepage, Storestand) : tant que le dev n'a pas choisi
+  // « texte libre » (auto === false), le texte suit ses réponses, avec aperçu en direct.
+  const legal = ctx.legal ?? null;
+  const generated = legal && saved?.auto !== false
+    ? key === 'privacy' ? generatePrivacyFr(legal, ctx)
+      : key === 'terms' ? generateTermsFr(legal, ctx)
+      : key === 'delete-account' ? generateDeletionFr(legal, ctx)
+      : null
+    : null;
+  // La page de suppression n'existe que si l'app a des comptes.
+  const defaultActive = key === 'delete-account' ? legal?.account === true : true;
   return {
     // Actives PAR DÉFAUT : les pages standard sont déjà là, même sans édition.
-    active: saved?.active ?? true,
+    active: saved?.active ?? defaultActive,
     title: (saved?.title?.trim()) || def.defaultTitle,
-    body: (saved?.body?.trim()) || def.build(ctx),
+    body: generated ?? ((saved?.body?.trim()) || def.build(ctx)),
   };
 }
 

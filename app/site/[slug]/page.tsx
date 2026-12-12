@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import type { Metadata } from 'next';
 import { SiteView } from '@/components/site/site-view';
 import { siteTheme } from '@/lib/site-theme';
-import { loadSite, renamedSlug } from '@/lib/server/site-load';
+import { loadSite, renamedTarget } from '@/lib/server/site-load';
 
 // Site marketing PUBLIC d'une app, publié depuis Appolyn. Tout vient de la vraie fiche
 // App Store (lue en direct, avec en repli la capture faite à la publication) et des
@@ -33,8 +33,8 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function PublicSitePage({ params }: { params: { slug: string } }) {
   const { site, model } = await loadSite(params.slug);
   if (!site) {
-    const to = await renamedSlug(params.slug);
-    if (to) permanentRedirect(`/site/${to}`);
+    const to = await renamedTarget(params.slug);
+    if (to) permanentRedirect(to);
     notFound();
   }
   if (site.active === false) notFound();

@@ -25,6 +25,16 @@ export const renamedSlug = cache(async (slug: string): Promise<string | null> =>
   return (data as { slug: string }[] | null)?.[0]?.slug ?? null;
 });
 
+// Adresse complète vers laquelle rediriger (301) un ancien identifiant : le domaine perso ou le
+// sous-domaine gratuit du site renommé s'il y en a un (Shopify : redirections d'URL), sinon /site/<nouveau>.
+export async function renamedTarget(slug: string, sub = ''): Promise<string | null> {
+  const to = await renamedSlug(slug);
+  if (!to) return null;
+  const site = await getPublishedSite(to);
+  const canonical = siteCanonical(to, site?.overrides);
+  return canonical.startsWith('https://appolyn.io/') ? `/site/${to}${sub}` : `${canonical}${sub}`;
+}
+
 export const loadSite = cache(async (slug: string, opts: { reviews?: boolean } = {}): Promise<{ site: PublishedSite | null; data: SiteStoreData | null; model: SiteModel | null }> => {
   const site = await getPublishedSite(slug);
   if (!site || site.active === false) return { site, data: null, model: null };

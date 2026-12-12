@@ -4,6 +4,7 @@
 // ligne published_sites. Apple exige une URL de support et une URL de politique de
 // confidentialité par app (guideline 1.5 et 5.1.1) ; l'URL marketing est facultative.
 
+import type { SiteLegal } from '@/lib/site-legal';
 import { effectivePage, cleanPublicBody, type SitePages } from '@/lib/site-pages';
 
 export type ReadinessRow = {
@@ -11,7 +12,7 @@ export type ReadinessRow = {
   active?: boolean;
   pages?: SitePages | null;
   content?: { title?: string; sellerName?: string; description?: string; screenshots?: string[] } | null;
-  overrides?: { contactEmail?: string; domain?: string } | null;
+  overrides?: { contactEmail?: string; domain?: string; legal?: SiteLegal } | null;
 };
 
 export type ReadinessCheck = {
@@ -37,12 +38,12 @@ export function siteBase(row: ReadinessRow): string {
 export function computeReadiness(row: ReadinessRow, accountEmail?: string): Readiness {
   const base = siteBase(row);
   const email = row.overrides?.contactEmail?.trim() || accountEmail || '';
-  const ctx = { name: row.content?.title || 'ton app', seller: row.content?.sellerName, description: row.content?.description, email: email || undefined };
+  const ctx = { name: row.content?.title || 'ton app', seller: row.content?.sellerName, description: row.content?.description, email: email || undefined, legal: row.overrides?.legal ?? null };
   const live = row.active !== false;
 
   const privacy = effectivePage('privacy', row.pages, ctx)!;
   const contact = effectivePage('contact', row.pages, ctx)!;
-  const privacyEdited = !!row.pages?.privacy?.body?.trim();
+  const privacyEdited = !!row.pages?.privacy?.body?.trim() || (!!row.overrides?.legal && row.pages?.privacy?.auto !== false);
   // Une page publiée sans e-mail perd sa ligne « Email » (cleanPublicBody) : inutile comme support.
   const contactBody = cleanPublicBody(contact.body, { email, seller: ctx.seller });
   const contactHasEmail = !!email && contactBody.includes(email);
